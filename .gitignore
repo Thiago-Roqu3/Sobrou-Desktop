@@ -1,0 +1,4 @@
+/target/
+/Sobrou-*-Setup-x64.exe
+*.db*
+*.key

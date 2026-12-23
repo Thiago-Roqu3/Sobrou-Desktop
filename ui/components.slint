@@ -1,0 +1,136 @@
+import { Palette } from "std-widgets.slint";
+
+export global D {
+    in-out property <int> lang;
+    in-out property <int> theme;
+    in-out property <int> palette;
+    in-out property <int> chart;
+    in-out property <bool> system-dark;
+    pure callback lookup(string,int) -> string;
+    public pure function t(key:string) -> string { return lookup(key,lang); }
+    out property <bool> dark: theme == 2 || (theme == 0 && system-dark);
+    changed dark => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    out property <color> canvas: dark ? #111315 : #f5f6f8;
+    out property <color> paper: dark ? #1c1f22 : #fff;
+    out property <color> ink: dark ? #f1f5f3 : #17211d;
+    out property <color> muted: dark ? #bac7c0 : #52605a;
+    out property <color> border: dark ? #363c40 : #e7ece9;
+    out property <color> deep: [#00764f,#1858a8,#6741ac,#994127][palette];
+    out property <color> accent: dark ? [#70e2af,#abcfff,#d7bdff,#ffb699][palette] : deep;
+    out property <color> tint: dark ? [#123f31,#102f57,#39215f,#542514][palette] : [#e1f6eb,#ddebff,#ede2ff,#ffe4d8][palette];
+    out property <color> danger: dark ? #ffacac : #ae2424;
+    out property <[string]> languages: ["Português (Brasil)", "Português (Portugal)", "English", "Español", "Français", "Italiano", "Deutsch", "日本語", "한국어", "简体中文"];
+    out property <[string]> themes: [t("theme_system"),t("theme_light"),t("theme_dark")];
+    out property <[image]> icons: [@image-url("../assets/food.svg"),@image-url("../assets/cart.svg"),
+        @image-url("../assets/bus.svg"),@image-url("../assets/games.svg"),@image-url("../assets/heart.svg"),
+        @image-url("../assets/bill.svg"),@image-url("../assets/bag.svg"),@image-url("../assets/more.svg")];
+}
+
+export component Label inherits Text {
+    color: D.ink;
+    font-size: 15px;
+    vertical-alignment: center;
+    overflow: elide;
+    min-width: 0;
+}
+export component Hint inherits Label { color: D.muted; font-size: 14px; }
+export component Title inherits Label { font-size: 20px; font-weight: 700; }
+export component Card inherits Rectangle {
+    background: D.paper; border-radius: 22px;
+    drop-shadow-color: #0d241e0a; drop-shadow-blur: 10px; drop-shadow-offset-y: 3px;
+}
+export component Action inherits Rectangle {
+    in property <string> text;
+    in property <string> description: text;
+    in property <image> icon;
+    in property <bool> primary;
+    in property <bool> active;
+    in property <bool> start;
+    in property <color> ink: primary ? #fff : active ? D.accent : D.ink;
+    in property <color> base: primary ? D.deep : active ? D.tint : transparent;
+    callback clicked;
+    height: 42px; min-width: 36px;
+    preferred-width: body.preferred-width + 28px;
+    border-radius: 16px;
+    background: touch.pressed ? base.darker(12%) : touch.has-hover ? (primary ? D.deep.darker(8%) : D.tint) : base;
+    animate background { duration: 210ms; }
+    border-width: keys.has-focus ? 2px : 0;
+    border-color: D.accent;
+    accessible-role: button;
+    accessible-label: description;
+    accessible-action-default => { clicked(); }
+    body := HorizontalLayout {
+        alignment: root.start ? LayoutAlignment.start : center;
+        padding-left: root.start ? 16px : 0;
+        spacing: 10px;
+        if root.icon.width > 0: Rectangle { width: 20px; Image { width: 20px; height: 20px; source: root.icon; colorize: root.ink; } }
+        if root.text != "": Label { text: root.text; color: root.ink; font-weight: 600; }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+export component Metric inherits Card {
+    in property <string> caption;
+    in property <string> value;
+    in property <image> icon;
+    height: 112px; horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 18px; spacing: 6px;
+        HorizontalLayout {
+            spacing: 9px;
+            Image { source: root.icon; colorize: D.accent; width: 19px; height: 19px; }
+            Hint { text: root.caption; horizontal-stretch: 1; }
+        }
+        Title { text: root.value; font-size: 23px; }
+    }
+}
+export struct Row {
+    heading: string, name: string, subtitle: string, value: string,
+    category: int, tint: color, portion: float, share: string,
+}
+export component Entry inherits Rectangle {
+    in property <Row> entry;
+    in property <bool> summary;
+    in property <bool> hidden;
+    callback clicked;
+    height: (entry.heading == "" ? 0px : 36px) + (summary ? 82px : 65px);
+    VerticalLayout {
+        if root.entry.heading != "": Hint { text: root.entry.heading; height: 36px; font-weight: 600; }
+        Rectangle {
+            border-radius: 15px;
+            background: hit.has-hover ? D.canvas : transparent;
+            accessible-role: button; accessible-label: root.entry.name;
+            accessible-action-default => { root.clicked(); }
+            HorizontalLayout {
+                padding-left: 8px; padding-right: 8px; spacing: 14px;
+                Rectangle {
+                    width: 40px;
+                    Rectangle { width: 40px; height: 40px; border-radius: 15px;
+                    background: root.entry.tint.with-alpha(0.15);
+                    Image { width: 22px; height: 22px; source: D.icons[root.entry.category]; colorize: root.entry.tint; } }
+                }
+                VerticalLayout {
+                    alignment: center; horizontal-stretch: 1; spacing: 3px;
+                    Label { text: root.entry.name; font-weight: 600; }
+                    if root.entry.subtitle != "": Hint { text: root.entry.subtitle; font-size: 13px; }
+                    if root.summary: Rectangle {
+                        height: 6px; border-radius: 3px; background: D.border;
+                        Rectangle { x: 0; width: parent.width * root.entry.portion; border-radius: 3px; background: root.entry.tint; }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: root.hidden ? "••••" : root.entry.value; font-weight: 600; horizontal-alignment: right; }
+                    if root.summary: Hint { text: root.entry.share; horizontal-alignment: right; }
+                }
+                Rectangle { width: 15px; Image { width: 15px; height: 15px; source: @image-url("../assets/right.svg"); colorize: D.muted; } }
+            }
+            hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+        }
+    }
+}

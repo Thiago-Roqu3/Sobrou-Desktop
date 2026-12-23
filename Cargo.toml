@@ -1,0 +1,27 @@
+[package]
+name = "sobrou"
+version = "0.0.1-beta"
+edition = "2024"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "unstable-locales"] }
+dirs = "6"
+fluent-bundle = "0.16"
+rusqlite = { version = "0.38", features = ["bundled-sqlcipher", "chrono"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "software-renderer-path", "accessibility", "compat-1-18", "unstable-winit-030"] }
+unicode-normalization = "0.1"
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-future = "0.3"
+rusqlite = { version = "0.38", features = ["bundled-sqlcipher-vendored-openssl"] }
+windows = { version = "0.62", features = ["Security_Cryptography", "Security_Cryptography_DataProtection", "Storage_Streams", "Security_Credentials_UI","Win32_System_WinRT"] }
+
+[build-dependencies]
+embed-resource = "3"
+slint-build = "=1.19.1"
+
+[profile.release]
+strip = true
+opt-level = "s"

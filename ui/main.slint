@@ -1,0 +1,357 @@
+import { D, Label, Title, Hint, Action, Card, Metric, Entry, Row } from "components.slint";
+import { Ring, Slice } from "chart.slint";
+import { AboutSlint, ComboBox, LineEdit, CheckBox, ListView, ScrollView } from "std-widgets.slint";
+export { D, Row, Slice }
+
+component Appearance inherits VerticalLayout {
+    spacing: 8px;
+    Hint { text: D.t("language_title"); }
+    ComboBox { model: D.languages; current-index <=> D.lang; height: 38px; }
+    Hint { text: D.t("theme_title"); }
+    ComboBox { model: D.themes; current-index <=> D.theme; height: 38px; }
+}
+
+export component MainWindow inherits Window {
+    title: "Sobrou Desktop";
+    icon: @image-url("../assets/logo.svg");
+    preferred-width: 1140px; preferred-height: 820px;
+    min-width: 800px; min-height: 620px;
+    background: D.canvas;
+    default-font-size: 15px;
+    in-out property <int> mode;
+    in-out property <int> page;
+    in-out property <bool> windows;
+    in-out property <bool> auto-lock;
+    in-out property <bool> hidden;
+    in-out property <bool> undo;
+    in-out property <bool> editing;
+    in-out property <bool> existing;
+    in-out property <bool> collapsed;
+    in-out property <bool> busy;
+    private property <int> language: D.lang;
+    changed language => { root.action("language",0); }
+    private property <int> appearance: D.chart * 100 + D.theme * 10 + D.palette;
+    changed appearance => { if root.mode == 2 && root.page == 3 { root.action("preferences",0); } }
+    in-out property <string> month;
+    in-out property <string> balance;
+    in-out property <string> limit;
+    in-out property <string> spent;
+    in-out property <string> daily;
+    in-out property <string> days;
+    in-out property <string> percent;
+    in-out property <float> ratio;
+    in-out property <string> status;
+    in-out property <string> comparison;
+    in-out property <string> delta;
+    in-out property <[Row]> rows;
+    in-out property <[Slice]> slices;
+    in-out property <[string]> categories;
+    in-out property <[string]> filters;
+    in-out property <string> error;
+    in-out property <string> password;
+    in-out property <string> confirm;
+    in-out property <string> budget;
+    in-out property <string> amount;
+    in-out property <string> note;
+    in-out property <string> date;
+    in-out property <int> category;
+    in-out property <string> query;
+    in-out property <int> filter;
+    in-out property <int> period;
+    in-out property <string> from;
+    in-out property <string> until;
+    in-out property <string> total;
+    in-out property <string> count;
+    in-out property <bool> searching;
+    callback action(string,int);
+    pure callback find-slice(float,float) -> int;
+    private property <bool> mini: collapsed || self.width < 990px;
+    private property <[string]> pages: [D.t("home"),D.t("expenses"),D.t("summary"),D.t("settings")];
+    private property <[image]> icons: [@image-url("../assets/home.svg"),@image-url("../assets/expenses.svg"),@image-url("../assets/summary.svg"),@image-url("../assets/settings.svg")];
+    private property <color> indicator: status == "over_limit" ? #ff9999 : status == "near_limit" ? #ffda79 : #9df2c2;
+    pure function mask(value:string) -> string { return hidden ? "••••••" : value; }
+
+    if mode != 2: Card {
+        width: 454px; height: main.preferred-height;
+        main := VerticalLayout {
+            padding: 30px; spacing: 12px;
+            HorizontalLayout {
+                alignment: start; spacing: 13px;
+                Image { source: @image-url("../assets/logo.svg"); width: 46px; height: 46px; }
+                VerticalLayout {
+                    Title { text: "Sobrou"; font-size: 26px; }
+                    Hint { text: D.t("offline"); }
+                }
+            }
+            if root.mode == 1: Appearance { }
+            if root.mode == 1: Hint { text: D.t("monthly_limit") + "  ·  " + root.month; }
+            if root.mode == 1: LineEdit {
+                height: 42px; text <=> root.budget; placeholder-text: "R$ 0,00";
+                init => { self.focus(); }
+                accepted => { if root.windows { root.action("open",0); } }
+            }
+            if !root.windows: LineEdit {
+                height: 40px; input-type: InputType.password; text <=> root.password; placeholder-text: D.t("password");
+                init => { if root.mode == 0 { self.focus(); } }
+                accepted => { if root.mode == 0 { root.action("open",0); } }
+            }
+            if !root.windows && root.mode == 1: LineEdit {
+                height: 40px; input-type: InputType.password; text <=> root.confirm; placeholder-text: D.t("repeat");
+                accepted => { root.action("open",0); }
+            }
+            if root.error != "": Label { color: D.danger; text: root.error; wrap: word-wrap; }
+            Action { primary: true; icon: @image-url("../assets/lock.svg"); text: D.t(root.mode == 1 ? "start" : "unlock"); clicked => { root.action("open",0); } }
+        }
+    }
+
+    if mode == 2 && !editing: HorizontalLayout {
+        Rectangle {
+            width: root.mini ? 84px : 224px; background: D.paper;
+            animate width { duration: 230ms; easing: ease-out; }
+            VerticalLayout {
+                padding: 16px; padding-top: 28px; spacing: 9px;
+                HorizontalLayout {
+                    padding-left: 6px; spacing: 11px; height: 44px;
+                    Image { source: @image-url("../assets/logo.svg"); width: 40px; height: 40px; }
+                    if !root.mini: Title { text: "Sobrou"; font-size: 25px; horizontal-stretch: 1; }
+                }
+                Rectangle { height: 24px; }
+                for item[i] in root.pages: Action {
+                    icon: root.icons[i]; text: root.mini ? "" : item; description: item;
+                    start: !root.mini; active: i == root.page;
+                    clicked => { root.action("page",i); }
+                }
+                Rectangle { height: 15px; }
+                Action { primary: true; icon: @image-url("../assets/add.svg"); text: root.mini ? "" : D.t("add_expense");
+                    description: D.t("add_expense"); clicked => { root.action("new",0); } }
+                Rectangle { vertical-stretch: 1; }
+                if !root.mini: Hint { text: D.t("offline"); horizontal-alignment: center; font-size: 12px; }
+                if !root.mini: Hint { text: "0.0.1-beta"; horizontal-alignment: center; font-size: 12px; }
+            }
+        }
+        VerticalLayout {
+            padding: root.mini ? 20px : 32px; padding-top: 26px; spacing: 16px;
+            HorizontalLayout {
+                spacing: 8px; height: 46px;
+                if root.width >= 990px: Action { width: 40px; icon: @image-url("../assets/menu.svg"); description: "Menu"; clicked => { root.collapsed = !root.collapsed; } }
+                Title { text: root.pages[root.page]; font-size: 28px; horizontal-stretch: 1; }
+                if root.page != 0: Action { width: 40px; icon: @image-url("../assets/left.svg"); description: D.t("previous_month"); clicked => { root.action("month",-1); } }
+                Action { text: root.month; icon: @image-url("../assets/calendar.svg"); base: D.paper; description: D.t("current_month"); clicked => { root.action("month",0); } }
+                if root.page != 0: Action { width: 40px; icon: @image-url("../assets/right.svg"); description: D.t("next_month"); clicked => { root.action("month",1); } }
+            }
+            if root.error != "": Label { text: root.error; color: D.danger; wrap: word-wrap; }
+            if root.undo: HorizontalLayout {
+                spacing: 12px; height: 42px;
+                Label { text: D.t("deleted_expense"); horizontal-stretch: 1; }
+                Action { active: true; text: D.t("undo_delete"); clicked => { root.action("undo",0); } }
+                Action { text: "×"; clicked => { root.action("dismiss",0); } }
+            }
+            if root.page == 0: ScrollView {
+                VerticalLayout {
+                    padding: 4px; spacing: 14px; alignment: start;
+                    Rectangle {
+                        height: 194px; border-radius: 26px; clip: true;
+                        background: @linear-gradient(115deg, D.deep.darker(23%), D.deep);
+                        for size in [244,360,470]: Rectangle {
+                            width: size * 1px; height: self.width; border-radius: self.width / 2;
+                            x: parent.width - self.width / 2 - 74px; y: -self.height / 2 + 24px;
+                            border-width: 27px; border-color: #ffffff0a;
+                        }
+                        VerticalLayout {
+                            padding: 24px; padding-top: 16px; spacing: 6px;
+                            HorizontalLayout {
+                                height: 40px;
+                                Label { text: D.t("remaining"); color: #fff; font-size: 18px; horizontal-stretch: 1; }
+                                Action {
+                                    width: 44px; base: #ffffff24; ink: white; primary: true;
+                                    icon: root.hidden ? @image-url("../assets/hidden.svg") : @image-url("../assets/eye.svg");
+                                    description: D.t(root.hidden ? "show_balance" : "hide_balance");
+                                    clicked => { root.action("hide",0); }
+                                }
+                            }
+                            if root.status != "": Title { text: root.mask(root.balance); color: white; font-size: 40px; }
+                            if root.status == "": Action { text: D.t("missing"); base: white; ink: D.deep; clicked => { root.action("page",3); } }
+                            if root.status != "" && !root.hidden && D.chart == 0: Rectangle {
+                                height: 10px; border-radius: 5px; background: #ffffff38;
+                                Rectangle { x: 0; width: parent.width * root.ratio; background: root.indicator; border-radius: 5px;
+                                    animate width { duration: 250ms; easing: ease-out; }
+                                }
+                                bar := TouchArea { mouse-cursor: pointer; clicked => { root.action("page",1); } }
+                                if bar.has-hover: Rectangle {
+                                    width: 208px; height: 34px; y: -40px; x: clamp(bar.mouse-x - 104px,0px,parent.width - 208px);
+                                    border-radius: 16px; background: D.paper;
+                                    Label { text: D.t("spent_total") + "  " + root.spent; horizontal-alignment: center; }
+                                }
+                            }
+                            if root.status != "" && !root.hidden: HorizontalLayout {
+                                height: 26px; spacing: 12px;
+                                Rectangle { width: 10px; Rectangle { width: 10px; height: 10px; border-radius: 5px; background: root.indicator; } }
+                                Label { text: D.t(root.status); color: white; horizontal-stretch: 1; }
+                                Label { text: root.percent + "   ·   " + D.t("monthly_limit") + "   " + root.limit; color: white; }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Metric { caption: D.t("spent_total"); value: root.mask(root.spent); icon: root.icons[1]; }
+                        Metric { caption: D.t("daily_amount"); value: root.mask(root.daily); icon: root.icons[2]; }
+                        Metric { caption: D.t("days"); value: root.days; icon: @image-url("../assets/calendar.svg"); }
+                    }
+                    if D.chart > 0 && !root.hidden && root.slices.length > 0: Card {
+                        height: 234px;
+                        Ring { padding: 22px; slices: root.slices; percent: root.percent;
+                            find(x,y) => { return root.find-slice(x,y); }
+                            select(i) => { root.action("slice",i); }
+                        }
+                    }
+                    Card {
+                        height: 90px + max(1,root.rows.length) * 65px;
+                        VerticalLayout {
+                            padding: 22px; padding-top: 14px; alignment: start;
+                            HorizontalLayout {
+                                height: 54px;
+                                Title { text: D.t("recent_expenses"); horizontal-stretch: 1; }
+                                Action { text: D.t("see_all"); ink: D.accent; clicked => { root.action("page",1); } }
+                            }
+                            if root.rows.length == 0: Hint { height: 60px; text: D.t("empty_month"); horizontal-alignment: center; }
+                            for item[i] in root.rows: Entry { entry: item; hidden: root.hidden; clicked => { root.action("row",i); } }
+                        }
+                    }
+                }
+            }
+            if root.page == 1: Card {
+                VerticalLayout {
+                    padding: 18px; spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 10px; height: 38px;
+                        LineEdit {
+                            placeholder-text: D.t("search_notes"); text <=> root.query;
+                            edited => { root.action("filter",0); }
+                            init => { if root.searching { self.focus(); root.searching = false; } }
+                            changed searching-now => { if self.searching-now { self.focus(); root.searching = false; } }
+                            property <bool> searching-now: root.searching;
+                        }
+                        ComboBox { model: root.filters; current-index <=> root.filter; selected => { root.action("filter",0); } }
+                        ComboBox { model: [root.month,D.t("last_week_days"),D.t("last_thirty_days"),D.t("custom_period")];
+                            current-index <=> root.period; selected => { root.action("filter",0); } }
+                    }
+                    if root.period == 3: HorizontalLayout {
+                        spacing: 12px; height: 42px;
+                        LineEdit { text <=> root.from; }
+                        Label { text: "–"; }
+                        LineEdit { text <=> root.until; }
+                        Action { text: D.t("apply_range"); active: true; clicked => { root.action("filter",0); } }
+                    }
+                    HorizontalLayout {
+                        height: 42px; spacing: 12px;
+                        Label { text: root.count; horizontal-stretch: 1; }
+                        Label { text: D.t("result_total") + "   " + root.total; font-weight: 600; }
+                        Action { text: D.t("clear_filters"); ink: D.accent; clicked => { root.action("clear",0); } }
+                    }
+                }
+            }
+            if root.page == 2: Card {
+                height: 134px;
+                VerticalLayout {
+                    padding: 22px; spacing: 6px;
+                    Hint { text: D.t("history_total"); }
+                    Title { text: root.spent; font-size: 28px; }
+                    Label { text: root.comparison + "   ·   " + root.delta; }
+                }
+            }
+            if root.page == 1 || root.page == 2: Card {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 18px;
+                    if root.page == 2: Title { text: D.t("summary_categories"); height: 38px; }
+                    if root.rows.length == 0: Hint { text: D.t(root.page == 1 ? "empty_filters" : "empty_month"); horizontal-alignment: center; }
+                    ListView {
+                        for row[i] in root.rows: Entry { entry: row; summary: root.page == 2; clicked => { root.action("row",i); } }
+                    }
+                }
+            }
+            if root.page == 3: ScrollView {
+                VerticalLayout {
+                    alignment: start; padding: 4px; spacing: 14px;
+                    Card {
+                        height: 116px;
+                        VerticalLayout {
+                            padding: 20px; spacing: 8px;
+                            Label { text: D.t("monthly_limit") + "  ·  " + root.month; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                LineEdit { text <=> root.budget; placeholder-text: "R$ 0,00"; accepted => { root.action("save",0); } }
+                                Action { text: D.t("save_changes"); primary: true; clicked => { root.action("save",0); } }
+                            }
+                        }
+                    }
+                    Card {
+                        height: 252px;
+                        VerticalLayout {
+                            padding: 22px; spacing: 14px;
+                            Title { text: D.t("appearance"); }
+                            HorizontalLayout {
+                                spacing: 24px;
+                                Appearance {}
+                                VerticalLayout {
+                                    spacing: 8px;
+                                    Hint { text: D.t("palette_title"); }
+                                    ComboBox { height: 38px; model: [D.t("palette_green"),D.t("palette_blue"),D.t("palette_violet"),D.t("palette_clay")]; current-index <=> D.palette; }
+                                    Hint { text: D.t("chart_title"); }
+                                    ComboBox { height: 38px; model: [D.t("chart_bar"),D.t("chart_categories"),D.t("chart_expenses")]; current-index <=> D.chart; }
+                                }
+                            }
+                            Rectangle { height: 6px; border-radius: 3px; background: D.accent; }
+                        }
+                    }
+                    Card {
+                        height: 160px;
+                        VerticalLayout {
+                            padding: 22px; spacing: 10px;
+                            Title { text: D.t("privacy"); }
+                            CheckBox { text: D.t("hide_balance"); checked <=> root.hidden; toggled => { root.action("preferences",0); } }
+                            CheckBox { text: D.t("lock") + (root.windows ? "  ·  Windows Hello" : ""); checked <=> root.auto-lock; enabled: !root.busy; toggled => { root.action("lock",0); } }
+                        }
+                    }
+                    Card {
+                        height: 138px;
+                        HorizontalLayout {
+                            padding: 20px; spacing: 12px;
+                            VerticalLayout {
+                                alignment: center; spacing: 8px;
+                                Title { text: D.t("about"); }
+                                Hint { text: "Sobrou Desktop  ·  0.0.1-beta"; }
+                            }
+                            AboutSlint { width: 260px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if editing && mode == 2: Card {
+        width: 520px; height: form.preferred-height;
+        form := VerticalLayout {
+            padding: 30px; spacing: 11px;
+            Title { text: D.t(root.existing ? "edit_expense" : "add_expense"); font-size: 26px; }
+            Hint { text: D.t("expense_value") + "  ·  R$"; }
+            LineEdit { text <=> root.amount; height: 52px; font-size: 24px; placeholder-text: "0,00";
+                init => { self.focus(); self.select-all(); }
+                accepted => { root.action("save",0); }
+            }
+            Hint { text: D.t("category"); }
+            ComboBox { model: root.categories; current-index <=> root.category; height: 40px; }
+            Hint { text: D.t("date"); }
+            LineEdit { text <=> root.date; height: 40px; }
+            Hint { text: D.t("note"); }
+            LineEdit { text <=> root.note; height: 40px; accepted => { root.action("save",0); } }
+            if root.error != "": Label { text: root.error; color: D.danger; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 12px; padding-top: 8px;
+                Action { text: D.t("cancel_edit"); clicked => { root.action("cancel",0); } }
+                Action { primary: true; text: D.t(root.existing ? "save_changes" : "save_expense"); clicked => { root.action("save",0); } }
+            }
+            if root.existing: Action { ink: D.danger; text: D.t("delete_expense"); clicked => { root.action("delete",0); } }
+        }
+    }
+}

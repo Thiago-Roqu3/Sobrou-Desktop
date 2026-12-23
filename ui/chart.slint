@@ -1,0 +1,58 @@
+import { D, Label, Hint, Title } from "components.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct Slice { name: string, value: string, tint: color, start: float, end: float }
+export component Ring inherits HorizontalLayout {
+    in property <[Slice]> slices;
+    in property <string> percent;
+    callback select(int);
+    pure callback find(float,float) -> int;
+    private property <int> hover: -1;
+    private property <int> current: pointer.has-hover ? find((pointer.mouse-x - 95px) / 95px,(pointer.mouse-y - 95px) / 95px) : hover;
+    spacing: 26px;
+    Rectangle {
+        width: 190px; height: 190px;
+        for slice[i] in root.slices: Path {
+            width: 100%; height: 100%;
+            viewbox-width: 100; viewbox-height: 100;
+            stroke: slice.tint;
+            stroke-width: i == root.current ? 30px : 22px;
+            animate stroke-width { duration: 220ms; easing: ease-out; }
+            property <float> finish: min(slice.start + 0.99999, slice.end);
+            MoveTo { x: 50 + 41 * sin(slice.start * 360deg); y: 50 - 41 * cos(slice.start * 360deg); }
+            ArcTo {
+                radius-x: 41; radius-y: 41; sweep: true; large-arc: finish - slice.start > 0.5;
+                x: 50 + 41 * sin(finish * 360deg); y: 50 - 41 * cos(finish * 360deg);
+            }
+        }
+        VerticalLayout {
+            alignment: center; padding-left: 25px; padding-right: 25px;
+            if root.current >= 0 && root.current < root.slices.length: Hint { horizontal-alignment: center; text: root.slices[root.current].name; }
+            Title { font-size: root.current < 0 ? 22px : 16px; horizontal-alignment: center;
+                text: root.current < 0 || root.current >= root.slices.length ? root.percent : root.slices[root.current].value; }
+        }
+        pointer := TouchArea {
+            mouse-cursor: root.current < 0 ? default : MouseCursor.pointer;
+            clicked => { if root.current >= 0 { root.select(root.current); } }
+        }
+    }
+    ListView {
+        horizontal-stretch: 1;
+        for slice[i] in root.slices: Rectangle {
+            height: 38px;
+            background: root.current == i ? D.canvas : transparent;
+            border-radius: 16px;
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; spacing: 10px;
+                Rectangle { width: 11px; Rectangle { width: 11px; height: 11px; border-radius: 6px; background: slice.tint; } }
+                Label { text: slice.name; horizontal-stretch: 1; }
+                Label { text: slice.value; font-weight: 600; }
+            }
+            TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                changed has-hover => { root.hover = self.has-hover ? i : -1; }
+                clicked => { root.select(i); }
+            }
+        }
+    }
+}

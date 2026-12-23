@@ -1,0 +1,81 @@
+# Sobrou Desktop · 0.0.1-beta
+
+Controle de gastos offline em Rust e Slint para Windows 10 e 11 x64. O projeto tem seu próprio Cargo.lock e pode ser compilado fora do repositório Android. O aplicativo não exige conta, conexão, Android Studio ou WebView.
+
+## Antes de usar
+
+Esta beta foi compilada em Linux para Windows x64. A instalação, o Windows Hello e a proteção de chaves ainda precisam de validação em um PC Windows. Use dados de teste até concluir essa validação. O instalador está sem assinatura Authenticode e o Windows pode exibir um aviso de editor desconhecido.
+
+Para conferir o instalador, compare o resultado do PowerShell com a linha correspondente do arquivo SHA512SUMS.txt recebido junto com a beta. A soma verifica a integridade do arquivo. A identidade do editor depende da assinatura digital.
+
+```powershell
+Get-FileHash .\Sobrou-0.0.1-beta-Setup-x64.exe -Algorithm SHA512
+```
+
+1. Execute o instalador. Ele usa a pasta de programas do usuário e cria um atalho no menu Iniciar.
+2. Escolha idioma e tema e informe o limite para o mês corrente. O mínimo é R$ 0,01. Digite `3000` ou `3.000,00` para três mil reais.
+3. Use **Novo gasto**. O valor recebe foco, a data começa em hoje e a categoria inicial é Alimentação. Digite `35,90` e pressione Enter para salvar. A nota é opcional.
+4. Em **Gastos**, clique em um registro para editar ou excluir. **Desfazer** recupera a última exclusão durante a sessão. Os filtros incluem mês, últimos 7 ou 30 dias e intervalo inclusivo.
+5. Em **Resumo**, navegue entre meses e selecione uma categoria para abrir o histórico. Em **Ajustes**, o botão de salvar grava o limite do mês selecionado. As preferências de aparência e privacidade são salvas ao mudar.
+
+O painel usa o mês atual. O valor diário inclui hoje, despreza a fração de centavo e fica em zero quando o saldo é negativo. Cada mês tem seu próprio limite. O app continua aceitando gastos antes de definir o limite de um novo mês. O idioma muda a apresentação dos dados e a moeda continua em BRL.
+
+| Atalho | Ação |
+| --- | --- |
+| Ctrl + N | Novo gasto |
+| Ctrl + F | Pesquisar nas notas |
+| Ctrl + S | Salvar o formulário aberto |
+| Ctrl + Z | Desfazer a última exclusão fora do editor |
+| Ctrl + 1 a 4 | Início, Gastos, Resumo, Ajustes |
+| Esc | Cancelar edição |
+
+## Privacidade e recuperação
+
+- O SQLCipher guarda o banco em `%LOCALAPPDATA%\Sobrou\sobrou.db`. A chave aleatória fica em `sobrou.key`, protegida por DPAPI-NG para o usuário do Windows. A desinstalação preserva essa pasta.
+- O bloqueio opcional pede Windows Hello ao abrir e após cerca de cinco minutos sem interação com a janela. Ative apenas se a verificação funcionar no seu Windows. O bloqueio fecha a conexão e descarta edições ainda não salvas. É um controle de acesso à interface. A proteção criptográfica do arquivo depende do perfil do Windows.
+- O botão de ocultar valores cobre o Início. O histórico e o resumo continuam exibindo os dados.
+- Ainda não há backup, sincronização, importação do banco Android ou recuperação da chave. Perder a chave ou o perfil pode impedir o acesso aos gastos. Copiar apenas o banco não basta para restaurar os dados.
+
+## Compilar
+
+No Windows, use Rust estável com alvo MSVC x64, Visual Studio Build Tools com C++ e Windows SDK, Perl e NASM para OpenSSL. O empacotamento requer NSIS 3. Execute na pasta que contém este Cargo.toml. A primeira compilação baixa dependências.
+
+```powershell
+cargo test --locked
+cargo build --release --locked
+.\target\release\sobrou.exe
+makensis installer.nsi
+```
+
+Para distribuição assinada, assine primeiro o executável, gere o instalador e assine também o instalador com o certificado do editor. Calcule SHA-512 depois das assinaturas. O licenciamento do código do Sobrou segue em aberto. Os avisos das dependências desta compilação estão em THIRD-PARTY.txt.
+
+No Linux, o modo de desenvolvimento usa senha local de pelo menos oito caracteres para o SQLCipher. Requer compilador C, pkg-config, OpenSSL e Fontconfig de desenvolvimento. O teste de interface usa o renderizador em memória do Slint, sem servidor gráfico.
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo run --locked
+```
+
+## Organização
+
+| Caminho | Responsabilidade |
+| --- | --- |
+| src/domain.rs | Valores em centavos, datas, limites, alertas e busca |
+| src/data.rs e src/schema.sql | Banco local, transações, versão do esquema e validações |
+| src/windows.rs | Chave protegida e verificação com Windows Hello |
+| src/main.rs e src/app.rs | Sessão, atalhos, bloqueio e ações |
+| src/view.rs | Histórico, resumo e segmentos dos gráficos |
+| src/locale.rs e locales/ | Fluent, datas e formatação em dez idiomas |
+| ui/ e assets/ | Telas Slint, temas e ícones |
+| src/tests.rs | Fluxo gráfico automatizado com dados fictícios |
+| installer.nsi | Instalação e remoção por usuário |
+
+A referência foi o [Sobrou Android 0.0.5-beta](https://github.com/Thiago-Roqu3/Sobrou/tree/9205e6a). O desktop preserva a ordem das oito categorias, os textos traduzidos, o cálculo inclusivo dos dias e os pontos de alerta de 70% e 100%. Percentuais usam inteiros de 128 bits e são apresentados com duas casas decimais. A interface converte proporções para ponto flutuante apenas para desenhar.
+
+## Validação da beta
+
+Os cinco testes passaram em Linux. Eles cobrem os exemplos financeiros do Android, valores extremos, datas, traduções, abertura com chave incorreta, transações e o fluxo gráfico com persistência. O teste de chave incorreta produz mensagens esperadas do SQLCipher. A compilação cruzada usou Rust 1.100.1, alvo x86_64-pc-windows-gnu e LLVM-MinGW. O executável de 26.736.128 bytes foi comparado byte a byte com o extraído do instalador.
+
+Antes de publicar, valide em Windows 10 e 11 a instalação, reabertura, atualização, remoção, escala de tela, teclado, proteção de chaves e bloqueio. Meça inicialização, memória, CPU, fluidez e tempo de registro no hardware de destino. Apenas o tamanho do executável foi verificado contra as metas de desempenho.
