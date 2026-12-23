@@ -15,7 +15,7 @@ jobs:
     env:
       FILE: Sobrou-0.0.1-beta-Setup-x64.exe
       BUNDLE: Sobrou-Desktop-Completo.zip
-      BASE: https://raw.githubusercontent.com/Thiago-Roqu3/Sobrou-Desktop/cd0f3a7
+      BASE: https://raw.githubusercontent.com/Thiago-Roqu3/Sobrou-Desktop/f550470ab6e8362e2abc0234c53380b0962c1930
     steps:
       - name: Baixar e validar artefatos
         run: |
