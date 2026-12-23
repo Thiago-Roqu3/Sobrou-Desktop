@@ -1,0 +1,29 @@
+name: Anexar instalador e SHA-512 à v0.0.1-beta
+on:
+  push:
+    branches: [arquivos-0.0.1-beta, main]
+    paths: [.github/workflows/anexar-beta.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  anexar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FILE: Sobrou-0.0.1-beta-Setup-x64.exe
+      BASE: https://raw.githubusercontent.com/Thiago-Roqu3/Sobrou-Desktop/3a09796f560c97955c3abd7b681b18955919bd81
+    steps:
+      - name: Conferir os arquivos originais
+        run: |
+          curl -fsSL --retry 3 "$BASE/$FILE" -o "$FILE"
+          curl -fsSL --retry 3 "$BASE/$FILE.sha512" -o "$FILE.sha512"
+          echo "bf7cda6ae2ac7d95a7193a4daeab52631e6d5ab68acef796c9880c56afaac4ada3de17b00e9954576cf5a57fea5673d2ec404dc94d01853f4339c482bf8918cd  $FILE" | cmp - "$FILE.sha512"
+          sha512sum -c "$FILE.sha512"
+      - name: Anexar à prévia existente sem substituir arquivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.0.1-beta "$FILE" "$FILE.sha512" --repo "$GITHUB_REPOSITORY"
