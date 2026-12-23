@@ -1,4 +1,4 @@
-name: Anexar instalador e SHA-512 à v0.0.1-beta
+name: Anexar arquivos da beta à release
 on:
   push:
     branches: [arquivos-0.0.1-beta, main]
@@ -14,16 +14,21 @@ jobs:
     timeout-minutes: 5
     env:
       FILE: Sobrou-0.0.1-beta-Setup-x64.exe
-      BASE: https://raw.githubusercontent.com/Thiago-Roqu3/Sobrou-Desktop/3a09796f560c97955c3abd7b681b18955919bd81
+      BUNDLE: Sobrou-Desktop-Completo.zip
+      BASE: https://raw.githubusercontent.com/Thiago-Roqu3/Sobrou-Desktop/cd0f3a7
     steps:
-      - name: Conferir os arquivos originais
+      - name: Baixar e validar artefatos
         run: |
           curl -fsSL --retry 3 "$BASE/$FILE" -o "$FILE"
           curl -fsSL --retry 3 "$BASE/$FILE.sha512" -o "$FILE.sha512"
-          echo "bf7cda6ae2ac7d95a7193a4daeab52631e6d5ab68acef796c9880c56afaac4ada3de17b00e9954576cf5a57fea5673d2ec404dc94d01853f4339c482bf8918cd  $FILE" | cmp - "$FILE.sha512"
+          curl -fsSL --retry 3 "$BASE/$BUNDLE" -o "$BUNDLE"
+          curl -fsSL --retry 3 "$BASE/$BUNDLE.sha512" -o "$BUNDLE.sha512"
+          printf '%s  %s\n' 'bf7cda6ae2ac7d95a7193a4daeab52631e6d5ab68acef796c9880c56afaac4ada3de17b00e9954576cf5a57fea5673d2ec404dc94d01853f4339c482bf8918cd' "$FILE" | cmp - "$FILE.sha512"
+          printf '%s  %s\n' '05c93480ab1561fb938c2d3638787b70095b1b8e894630f574db055432e3e01a' "$BUNDLE" | cmp - "$BUNDLE.sha512"
           sha512sum -c "$FILE.sha512"
+          sha512sum -c "$BUNDLE.sha512"
       - name: Anexar à prévia existente sem substituir arquivos
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v0.0.1-beta "$FILE" "$FILE.sha512" --repo "$GITHUB_REPOSITORY"
+          gh release upload v0.0.1-beta "$FILE" "$FILE.sha512" "$BUNDLE" "$BUNDLE.sha512" --repo "$GITHUB_REPOSITORY"
