@@ -12,7 +12,7 @@ pub fn model<T: 'static + Clone>(items: Vec<T>) -> ModelRc<T> {
 }
 
 pub fn lang(ui: &MainWindow) -> Lang {
-    Lang(ui.global::<D>().get_lang().clamp(0, 9))
+    Lang::resolve(ui.global::<D>().get_lang())
 }
 
 pub fn parse(l: Lang, input: &str) -> Option<Date> {
@@ -21,10 +21,14 @@ pub fn parse(l: Lang, input: &str) -> Option<Date> {
 }
 
 pub fn reset(ui: &MainWindow, date: Date) {
-    let l = lang(ui);
     ui.set_query("".into());
     ui.set_filter(0);
     ui.set_period(0);
+    set_month_range(ui, date);
+}
+
+fn set_month_range(ui: &MainWindow, date: Date) {
+    let l = lang(ui);
     ui.set_from(l.date(date).into());
     ui.set_until(l.date(last(date)).into());
 }
@@ -43,6 +47,8 @@ pub fn slice_at(ui: &MainWindow, x: f32, y: f32) -> i32 {
 pub struct Session {
     pub db: Connection,
     pub date: Date,
+    follows_current_month: bool,
+    category_language: Option<i32>,
     pub items: Vec<Expense>,
     pub deleted: Option<Expense>,
     pub editing: Option<Expense>,
@@ -82,6 +88,8 @@ impl Session {
         Ok(Self {
             db,
             date: month(today),
+            follows_current_month: true,
+            category_language: None,
             items: vec![],
             deleted: None,
             editing: None,
@@ -91,29 +99,47 @@ impl Session {
     }
 
     pub fn render(&mut self, ui: &MainWindow) -> rusqlite::Result<()> {
-        let today = Local::now().date_naive();
+        self.render_at(ui, Local::now().date_naive())
+    }
+
+    pub fn select_month(&mut self, date: Date, today: Date) {
+        self.date = month(date);
+        self.follows_current_month = self.date == month(today);
+    }
+
+    pub(crate) fn render_at(&mut self, ui: &MainWindow, today: Date) -> rusqlite::Result<()> {
         let l = lang(ui);
         let page = ui.get_page();
         if page == 0 {
-            self.date = month(today)
+            self.follows_current_month = true;
+        }
+        if self.follows_current_month && self.date != month(today) {
+            self.date = month(today);
+            if page != 1 || ui.get_period() != 4 {
+                set_month_range(ui, self.date);
+            }
         }
         let date = self.date;
         ui.set_month(l.month(date).into());
         let limit = data::limit(&self.db, date)?;
         ui.set_budget(limit.map(|n| l.input(n)).unwrap_or_default().into());
         ui.set_undo(self.deleted.is_some());
-        let mut names: Vec<SharedString> =
-            domain::CATEGORIES.iter().map(|k| l.t(k).into()).collect();
-        ui.set_categories(model(names.clone()));
-        names.insert(0, l.t("all_categories").into());
-        ui.set_filters(model(names));
+        if self.category_language != Some(l.0) {
+            let mut names: Vec<SharedString> =
+                domain::CATEGORIES.iter().map(|k| l.t(k).into()).collect();
+            ui.set_categories(model(names.clone()));
+            names.insert(0, l.t("all_categories").into());
+            ui.set_filters(model(names));
+            self.category_language = Some(l.0);
+        }
         if page == 3 {
             return Ok(());
         }
         let (from, to) = match (page, ui.get_period()) {
-            (1, 1) => (today - Days::new(6), today),
-            (1, 2) => (today - Days::new(29), today),
-            (1, 3) => match (parse(l, &ui.get_from()), parse(l, &ui.get_until())) {
+            (1, 1) => (today, today),
+            (1, 2) => (today - Days::new(6), today),
+            (1, 3) => (today - Days::new(29), today),
+            (1, 4) => match (parse(l, &ui.get_from()), parse(l, &ui.get_until())) {
                 (Some(start), Some(end)) if start <= end => (start, end),
                 _ => {
                     self.items.clear();
@@ -126,6 +152,10 @@ impl Session {
             },
             _ => (date, last(date)),
         };
+        if page == 2 {
+            self.items.clear();
+            return self.summary(ui, l);
+        }
         self.items = data::expenses(&self.db, from, to)?;
         if page == 1 {
             let key = domain::search_key(&ui.get_query());
@@ -148,9 +178,6 @@ impl Session {
                 .try_fold(0i64, |sum, e| sum.checked_add(e.cents))
                 .ok_or(rusqlite::Error::InvalidQuery)?;
             ui.set_spent(l.money(spent).into());
-            if page == 2 {
-                return self.summary(ui, l, spent);
-            }
             let b = domain::budget(limit.unwrap_or(1), spent, today);
             ui.set_days(b.days.to_string().into());
             ui.set_status(if limit.is_some() { b.status } else { "" }.into());
@@ -215,11 +242,12 @@ impl Session {
         Ok(())
     }
 
-    fn summary(&self, ui: &MainWindow, l: Lang, spent: i64) -> rusqlite::Result<()> {
+    fn summary(&self, ui: &MainWindow, l: Lang) -> rusqlite::Result<()> {
         let prev = self.date - Months::new(1);
-        let earlier = data::expenses(&self.db, prev, last(prev))?;
-        let previous = totals(&earlier);
-        let current = totals(&self.items);
+        let previous = data::monthly_totals(&self.db, prev)?;
+        let current = data::monthly_totals(&self.db, self.date)?;
+        let spent: i64 = current.iter().sum();
+        ui.set_spent(l.money(spent).into());
         ui.set_comparison(l.t("compare_month").replace("%1$s", &l.month(prev)).into());
         ui.set_delta(difference(l, spent - previous.iter().sum::<i64>()).into());
         let mut indices: Vec<_> = (0..8)

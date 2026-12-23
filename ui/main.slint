@@ -18,6 +18,7 @@ export component MainWindow inherits Window {
     min-width: 800px; min-height: 620px;
     background: D.canvas;
     default-font-size: 15px;
+    in property <string> version;
     in-out property <int> mode;
     in-out property <int> page;
     in-out property <bool> windows;
@@ -126,7 +127,7 @@ export component MainWindow inherits Window {
                     description: D.t("add_expense"); clicked => { root.action("new",0); } }
                 Rectangle { vertical-stretch: 1; }
                 if !root.mini: Hint { text: D.t("offline"); horizontal-alignment: center; font-size: 12px; }
-                if !root.mini: Hint { text: "0.0.1-beta"; horizontal-alignment: center; font-size: 12px; }
+                if !root.mini: Hint { text: root.version; horizontal-alignment: center; font-size: 12px; }
             }
         }
         VerticalLayout {
@@ -220,22 +221,33 @@ export component MainWindow inherits Window {
                 }
             }
             if root.page == 1: Card {
+                search-delay := Timer {
+                    interval: 150ms;
+                    running: false;
+                    triggered => {
+                        self.running = false;
+                        root.action("filter",0);
+                    }
+                }
                 VerticalLayout {
                     padding: 18px; spacing: 10px;
                     HorizontalLayout {
                         spacing: 10px; height: 38px;
                         LineEdit {
                             placeholder-text: D.t("search_notes"); text <=> root.query;
-                            edited => { root.action("filter",0); }
+                            edited => {
+                                if search-delay.running { search-delay.restart(); }
+                                else { search-delay.running = true; }
+                            }
                             init => { if root.searching { self.focus(); root.searching = false; } }
                             changed searching-now => { if self.searching-now { self.focus(); root.searching = false; } }
                             property <bool> searching-now: root.searching;
                         }
                         ComboBox { model: root.filters; current-index <=> root.filter; selected => { root.action("filter",0); } }
-                        ComboBox { model: [root.month,D.t("last_week_days"),D.t("last_thirty_days"),D.t("custom_period")];
+                        ComboBox { model: [root.month,D.t("today"),D.t("last_week_days"),D.t("last_thirty_days"),D.t("custom_period")];
                             current-index <=> root.period; selected => { root.action("filter",0); } }
                     }
-                    if root.period == 3: HorizontalLayout {
+                    if root.period == 4: HorizontalLayout {
                         spacing: 12px; height: 42px;
                         LineEdit { text <=> root.from; }
                         Label { text: "–"; }
@@ -320,7 +332,7 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 alignment: center; spacing: 8px;
                                 Title { text: D.t("about"); }
-                                Hint { text: "Sobrou Desktop  ·  0.0.1-beta"; }
+                                Hint { text: "Sobrou Desktop  ·  " + root.version; }
                             }
                             AboutSlint { width: 260px; }
                         }

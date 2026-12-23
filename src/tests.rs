@@ -26,11 +26,63 @@ fn render(ui: &MainWindow, name: &str) {
 }
 
 #[test]
+fn month_rollover_preserves_history_filters_and_manual_months() {
+    platform::set_platform(Box::new(Headless)).unwrap();
+    let ui = MainWindow::new().unwrap();
+    let december = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+    let january = december.succ_opt().unwrap();
+    let mut db = data::open(std::path::Path::new(":memory:"), b"test-only").unwrap();
+    for (date, cents) in [(december, 100), (january, 200)] {
+        let expense = domain::Expense {
+            id: 0,
+            cents,
+            category: 1,
+            date,
+            note: "Mercado".into(),
+        };
+        data::change(&mut db, data::Change::Add(&expense)).unwrap();
+    }
+    let mut app = view::Session::new(db, december).unwrap();
+
+    ui.set_page(1);
+    view::reset(&ui, app.date);
+    ui.set_query("mercado".into());
+    ui.set_filter(2);
+    app.render_at(&ui, january).unwrap();
+    assert_eq!(app.date, january);
+    assert_eq!(ui.get_query(), "mercado");
+    assert_eq!(ui.get_filter(), 2);
+    assert_eq!(ui.get_from(), lang(&ui).date(january));
+    assert_eq!(app.items.len(), 1);
+    assert_eq!(app.items[0].date, january);
+
+    let february = chrono::NaiveDate::from_ymd_opt(2027, 2, 1).unwrap();
+    ui.set_period(1);
+    app.render_at(&ui, january.succ_opt().unwrap()).unwrap();
+    assert!(app.items.is_empty());
+    app.render_at(&ui, january).unwrap();
+    assert_eq!(app.items.len(), 1);
+    ui.set_period(4);
+    app.render_at(&ui, february).unwrap();
+    assert_eq!(ui.get_from(), lang(&ui).date(january));
+    assert_eq!(ui.get_period(), 4);
+    assert_eq!(app.items[0].date, january);
+
+    ui.set_page(2);
+    app.select_month(december, february);
+    app.render_at(&ui, february).unwrap();
+    assert_eq!(app.date, domain::month(december));
+    app.select_month(january, january);
+    app.render_at(&ui, february).unwrap();
+    assert_eq!(app.date, february);
+}
+
+#[test]
 fn native_workflow() {
     platform::set_platform(Box::new(Headless)).unwrap();
     let ui = MainWindow::new().unwrap();
     ui.global::<D>()
-        .on_lookup(|key, i| locale::Lang(i).t(&key).into());
+        .on_lookup(|key, i| locale::Lang::resolve(i).t(&key).into());
     ui.window().set_size(slint::PhysicalSize::new(1140, 820));
     ui.set_windows(true);
     ui.set_mode(1);
@@ -102,7 +154,7 @@ fn native_workflow() {
     ui.set_amount("40".into());
     app.handle(&ui, "save", 0).unwrap();
     app.handle(&ui, "page", 1).unwrap();
-    for period in [1, 2, 3] {
+    for period in [1, 2, 3, 4] {
         ui.set_period(period);
         app.handle(&ui, "filter", 0).unwrap();
         assert_eq!(ui.get_total(), "R$ 659.00");
@@ -118,8 +170,53 @@ fn native_workflow() {
     let reopened = app::open(&ui, &path, false).unwrap().unwrap();
     assert_eq!(ui.get_spent(), "R$ 659.00");
     assert_eq!(ui.global::<D>().get_chart(), 2);
+    ui.set_page(3);
+    ui.global::<D>().set_lang(10);
+    let mut reopened = reopened;
+    reopened.handle(&ui, "language", 0).unwrap();
     drop(reopened);
+    ui.set_mode(0);
+    ui.set_password("test-only".into());
+    ui.global::<D>().set_lang(0);
+    let automatic = app::open(&ui, &path, false).unwrap().unwrap();
+    assert_eq!(ui.global::<D>().get_lang(), 10);
+    assert_eq!(lang(&ui).0, locale::Lang::resolve(10).0);
+    drop(automatic);
     std::fs::remove_file(&path).unwrap();
     #[cfg(windows)]
     std::fs::remove_file(path.with_extension("key")).unwrap();
+}
+
+#[test]
+fn summary_matches_history_for_large_month() {
+    let db = data::open(std::path::Path::new(":memory:"), b"test-only").unwrap();
+    let date = chrono::NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<10000)
+         INSERT INTO expenses(amount_cents, category_id, expense_date, note)
+         SELECT i, 1+i%8, CASE WHEN i%2=0 THEN '2024-02-01' ELSE '2024-02-29' END, 'Mercado' FROM n;
+         INSERT INTO expenses(amount_cents,category_id,expense_date,note)
+         VALUES(1,1,'2024-01-31',''),(1,1,'2024-03-01','');",
+    )
+    .unwrap();
+    let history = || {
+        let mut sums = [0i64; 8];
+        for item in data::expenses(&db, domain::month(date), date).unwrap() {
+            sums[item.category] += item.cents;
+        }
+        sums
+    };
+    let summary = || data::monthly_totals(&db, date).unwrap();
+    let expected = history();
+    assert_eq!(expected.iter().sum::<i64>(), 50_005_000);
+    assert_eq!(summary(), expected);
+    if std::env::var_os("SOBROU_BENCH").is_some() {
+        for query in [&history as &dyn Fn() -> [i64; 8], &summary] {
+            let start = std::time::Instant::now();
+            for _ in 0..50 {
+                assert_eq!(query(), expected);
+            }
+            eprintln!("Mean per month: {:?}", start.elapsed() / 50);
+        }
+    }
 }

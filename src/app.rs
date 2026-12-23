@@ -15,7 +15,7 @@ const INVALID: &str = "invalid";
 fn preferences(ui: &MainWindow) -> [(&'static str, i32); 5] {
     let d = ui.global::<D>();
     [
-        ("lang", lang(ui).0),
+        ("lang", d.get_lang()),
         ("theme", d.get_theme()),
         ("palette", d.get_palette()),
         ("chart", d.get_chart()),
@@ -55,7 +55,7 @@ pub fn open(ui: &MainWindow, path: &Path, verified: bool) -> Result<Option<Sessi
     }
     if configured {
         let d = ui.global::<D>();
-        d.set_lang(read("lang")?.clamp(0, 9));
+        d.set_lang(read("lang")?.clamp(0, 10));
         d.set_theme(read("theme")?.clamp(0, 2));
         d.set_palette(read("palette")?.clamp(0, 3));
         d.set_chart(read("chart")?.clamp(0, 2));
@@ -109,7 +109,7 @@ impl Session {
         ui.set_editing(true);
     }
 
-    fn save_expense(&mut self, ui: &MainWindow) -> Result {
+    fn save_expense(&mut self, ui: &MainWindow, today: Date) -> Result {
         let note = ui.get_note();
         if note.encode_utf16().count() > 500 || note.contains('\0') {
             return Err("note_too_long");
@@ -130,7 +130,7 @@ impl Session {
         };
         data::change(&mut self.db, op).map_err(|_| FAILED)?;
         if month(e.date) != self.date || ui.get_page() == 3 {
-            self.date = month(e.date);
+            self.select_month(e.date, today);
             ui.set_page(1);
             reset(ui, self.date);
         }
@@ -154,7 +154,7 @@ impl Session {
                 ui.set_editing(false);
                 return Ok(());
             }
-            "save" if ui.get_editing() => self.save_expense(ui)?,
+            "save" if ui.get_editing() => self.save_expense(ui, today)?,
             "save" if ui.get_page() == 3 => {
                 let limit = amount(&ui.get_budget()).ok_or(INVALID)?;
                 data::settings(&mut self.db, &preferences(ui), Some((self.date, limit)))
@@ -246,13 +246,13 @@ impl Session {
                 {
                     return Ok(());
                 }
-                self.date = d;
+                self.select_month(d, today);
                 ui.set_period(0);
             }
             "clear" => reset(ui, self.date),
             "filter" | "refresh" => (),
             _ => return Ok(()),
         }
-        self.render(ui).map_err(|_| FAILED)
+        self.render_at(ui, today).map_err(|_| FAILED)
     }
 }

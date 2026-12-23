@@ -1,21 +1,28 @@
-# Sobrou Desktop · 0.0.1-beta
+# Sobrou Desktop · 0.0.2-beta
 
 Controle de gastos offline em Rust e Slint para Windows 10 e 11 x64. O projeto tem seu próprio Cargo.lock e pode ser compilado fora do repositório Android. O aplicativo não exige conta, conexão, Android Studio ou WebView.
 
+## Novidades da 0.0.2-beta
+
+- Em novas instalações, o idioma acompanha as preferências do Windows. Em Ajustes, escolha um dos dez idiomas ou **Seguir o sistema**. Reinicie o aplicativo após mudar o idioma do Windows. Se nenhum idioma for compatível, o aplicativo usa português do Brasil. A atualização mantém o idioma escolhido anteriormente.
+- Em Gastos, use **Hoje** para consultar apenas os lançamentos do dia.
+- O Resumo calcula os totais por categoria no banco, sem carregar as notas dos dois meses.
+- Na virada do mês, o histórico e o resumo acompanham o mês atual e preservam os períodos personalizados e os meses selecionados manualmente.
+
 ## Antes de usar
 
-Esta beta foi compilada em Linux para Windows x64. A instalação, o Windows Hello e a proteção de chaves ainda precisam de validação em um PC Windows. Use dados de teste até concluir essa validação. O instalador está sem assinatura Authenticode e o Windows pode exibir um aviso de editor desconhecido.
+Esta beta é destinada a Windows 10 e 11 x64. Use dados de teste para validar o Windows Hello no seu computador. O instalador está sem assinatura Authenticode e o Windows pode exibir um aviso de editor desconhecido.
 
-Para conferir o instalador, compare o resultado do PowerShell com a linha correspondente do arquivo SHA512SUMS.txt recebido junto com a beta. A soma verifica a integridade do arquivo. A identidade do editor depende da assinatura digital.
+Para conferir o instalador, compare o resultado do PowerShell com o arquivo `.sha512` da mesma versão. A soma verifica a integridade do arquivo. A identidade do editor depende da assinatura digital.
 
 ```powershell
-Get-FileHash .\Sobrou-0.0.1-beta-Setup-x64.exe -Algorithm SHA512
+Get-FileHash .\Sobrou-0.0.2-beta-Setup-x64.exe -Algorithm SHA512
 ```
 
 1. Execute o instalador. Ele usa a pasta de programas do usuário e cria um atalho no menu Iniciar.
 2. Escolha idioma e tema e informe o limite para o mês corrente. O mínimo é R$ 0,01. Digite `3000` ou `3.000,00` para três mil reais.
 3. Use **Novo gasto**. O valor recebe foco, a data começa em hoje e a categoria inicial é Alimentação. Digite `35,90` e pressione Enter para salvar. A nota é opcional.
-4. Em **Gastos**, clique em um registro para editar ou excluir. **Desfazer** recupera a última exclusão durante a sessão. Os filtros incluem mês, últimos 7 ou 30 dias e intervalo inclusivo.
+4. Em **Gastos**, clique em um registro para editar ou excluir. **Desfazer** recupera a última exclusão durante a sessão. Os filtros incluem mês, hoje, últimos 7 ou 30 dias e intervalo inclusivo.
 5. Em **Resumo**, navegue entre meses e selecione uma categoria para abrir o histórico. Em **Ajustes**, o botão de salvar grava o limite do mês selecionado. As preferências de aparência e privacidade são salvas ao mudar.
 
 O painel usa o mês atual. O valor diário inclui hoje, despreza a fração de centavo e fica em zero quando o saldo é negativo. Cada mês tem seu próprio limite. O app continua aceitando gastos antes de definir o limite de um novo mês. O idioma muda a apresentação dos dados e a moeda continua em BRL.
@@ -76,6 +83,12 @@ A referência foi o [Sobrou Android 0.0.5-beta](https://github.com/Thiago-Roqu3/
 
 ## Validação da beta
 
-Os cinco testes passaram em Linux. Eles cobrem os exemplos financeiros do Android, valores extremos, datas, traduções, abertura com chave incorreta, transações e o fluxo gráfico com persistência. O teste de chave incorreta produz mensagens esperadas do SQLCipher. A compilação cruzada usou Rust 1.100.1, alvo x86_64-pc-windows-gnu e LLVM-MinGW. O executável de 26.736.128 bytes foi comparado byte a byte com o extraído do instalador.
+Os testes cobrem os exemplos financeiros do Android, valores extremos, datas, traduções, abertura com chave incorreta, transações e o fluxo gráfico com persistência. A 0.0.2-beta inclui um teste de regressão para a virada do mês no histórico e no resumo. O teste de chave incorreta produz mensagens esperadas do SQLCipher.
 
-Antes de publicar, valide em Windows 10 e 11 a instalação, reabertura, atualização, remoção, escala de tela, teclado, proteção de chaves e bloqueio. Meça inicialização, memória, CPU, fluidez e tempo de registro no hardware de destino. Apenas o tamanho do executável foi verificado contra as metas de desempenho.
+Para validar a beta no hardware de destino, exercite a instalação, reabertura, atualização, remoção, escala de tela, teclado e bloqueio. Meça inicialização, memória, CPU, fluidez e tempo de registro nesse ambiente.
+
+### Medições locais da 0.0.2-beta
+
+No Windows x64, em cinco execuções da compilação de distribuição sem banco anterior, a mediana até o primeiro estado ocioso da fila de entrada foi 121 ms (118 a 326 ms). A mediana da memória residente foi 30,33 MiB. Cada amostra de três segundos em repouso consumiu de 0 a 15,625 ms de CPU. A medição não inclui desbloqueio nem garante o tempo até a primeira interação visível.
+
+Em três séries de 50 consultas com 10.000 gastos fictícios em memória, a mediana dos tempos médios por mês passou de 6,08 ms para 4,12 ms. As oito categorias retornaram os mesmos totais. O teste mede o acesso e a soma, sem renderização. Para repetir no PowerShell, defina `$env:SOBROU_BENCH = "1"` e execute `cargo test --release --locked summary_matches -- --nocapture`.

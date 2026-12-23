@@ -114,6 +114,8 @@ fn shortcuts(ui: &MainWindow, idle: Rc<Cell<Instant>>) {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui = MainWindow::new()?;
+    ui.global::<D>().set_lang(10);
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
     let path = dirs::data_local_dir()
         .ok_or("Local data directory unavailable")?
         .join("Sobrou")
@@ -121,7 +123,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = RefCell::new(None::<view::Session>);
     ui.set_windows(cfg!(windows));
     ui.global::<D>()
-        .on_lookup(|key, i| locale::Lang(i.clamp(0, 9)).t(&key).into());
+        .on_lookup(|key, i| locale::Lang::resolve(i).t(&key).into());
     let weak = ui.as_weak();
     ui.on_find_slice(move |x, y| weak.upgrade().map_or(-1, |ui| view::slice_at(&ui, x, y)));
     let first = !path.try_exists()?;

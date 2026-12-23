@@ -15,7 +15,31 @@ thread_local! {
 #[derive(Clone, Copy)]
 pub struct Lang(pub i32);
 
+fn language_index(tag: &str) -> Option<i32> {
+    let tag = tag.replace('_', "-").to_ascii_lowercase();
+    match tag.split('-').next()? {
+        "pt" => Some(i32::from(tag.split('-').skip(1).any(|part| part == "pt"))),
+        code => FILES
+            .iter()
+            .position(|(id, _)| id.split('-').next() == Some(code))
+            .map(|i| i as i32),
+    }
+}
+
 impl Lang {
+    pub fn resolve(choice: i32) -> Self {
+        static SYSTEM: std::sync::LazyLock<i32> = std::sync::LazyLock::new(|| {
+            sys_locale::get_locales()
+                .find_map(|tag| language_index(&tag))
+                .unwrap_or(0)
+        });
+        Self(if choice == 10 {
+            *SYSTEM
+        } else {
+            choice.clamp(0, 9)
+        })
+    }
+
     pub fn t(self, key: &str) -> String {
         let i = self.0 as usize;
         BUNDLES.with(|bundles| {
@@ -132,4 +156,15 @@ mod tests {
         assert_eq!(Lang(0).money(-123456), "-R$ 1.234,56");
         assert_eq!(Lang(2).money(123456), "R$ 1,234.56");
     }
+}
+
+#[test]
+fn language_tags() {
+    for (i, (tag, _)) in FILES.iter().enumerate() {
+        assert_eq!(language_index(tag), Some(i as i32));
+    }
+    assert_eq!(language_index("pt_PT"), Some(1));
+    assert_eq!(language_index("en-US"), Some(2));
+    assert_eq!(language_index("zh-CN"), Some(9));
+    assert_eq!(language_index("nl-NL"), None);
 }

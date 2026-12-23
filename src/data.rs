@@ -65,8 +65,24 @@ pub fn limit(db: &Connection, date: Date) -> Result<Option<i64>> {
     .optional()
 }
 
+pub fn monthly_totals(db: &Connection, date: Date) -> Result<[i64; 8]> {
+    let mut totals = [0; 8];
+    let mut stmt = db.prepare_cached(
+        "SELECT category_id-1, SUM(amount_cents) FROM expenses
+         WHERE expense_date BETWEEN ?1 AND ?2 GROUP BY category_id",
+    )?;
+    let mut rows = stmt.query([month(date), last(date)])?;
+    while let Some(row) = rows.next()? {
+        let category = usize::from(row.get::<_, u8>(0)?);
+        *totals
+            .get_mut(category)
+            .ok_or(rusqlite::Error::InvalidQuery)? = row.get(1)?;
+    }
+    Ok(totals)
+}
+
 pub fn expenses(db: &Connection, from: Date, to: Date) -> Result<Vec<Expense>> {
-    db.prepare(
+    db.prepare_cached(
         "SELECT id,amount_cents,category_id-1,expense_date,note FROM expenses
                 WHERE expense_date BETWEEN ?1 AND ?2 ORDER BY expense_date DESC,id DESC",
     )?

@@ -1,7 +1,7 @@
 Unicode true
 RequestExecutionLevel user
 Name "Sobrou Desktop"
-OutFile "Sobrou-0.0.1-beta-Setup-x64.exe"
+OutFile "Sobrou-0.0.2-beta-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Sobrou"
 SetCompressor /SOLID lzma
 Icon "assets\sobrou.ico"
@@ -38,7 +38,7 @@ Section
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   CreateShortcut "$SMPROGRAMS\Sobrou.lnk" "$INSTDIR\Sobrou.exe"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Sobrou Desktop"
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "0.0.1-beta"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "0.0.2-beta"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\Sobrou.exe"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
