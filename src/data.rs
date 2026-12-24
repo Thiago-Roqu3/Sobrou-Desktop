@@ -100,6 +100,7 @@ pub fn expenses(db: &Connection, from: Date, to: Date) -> Result<Vec<Expense>> {
 
 pub enum Change<'a> {
     Add(&'a Expense),
+    Duplicate(&'a Expense, &'a Expense),
     Edit(&'a Expense, &'a Expense),
     Delete(&'a Expense),
     Restore(&'a Expense),
@@ -107,7 +108,7 @@ pub enum Change<'a> {
 
 pub fn change(db: &mut Connection, change: Change) -> Result<()> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if let Change::Edit(old, _) | Change::Delete(old) = change {
+    if let Change::Duplicate(old, _) | Change::Edit(old, _) | Change::Delete(old) = change {
         let unchanged: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM expenses
             WHERE id=?1 AND amount_cents=?2 AND category_id=?3 AND expense_date=?4 AND note=?5)",
@@ -134,7 +135,7 @@ pub fn change(db: &mut Connection, change: Change) -> Result<()> {
                        params![e.cents,e.category as i64+1,e.date,e.note,old.id])?;
             e
         }
-        Change::Add(e) | Change::Restore(e) => {
+        Change::Add(e) | Change::Duplicate(_, e) | Change::Restore(e) => {
             let id = matches!(change, Change::Restore(_)).then_some(e.id);
             tx.execute("INSERT INTO expenses(amount_cents,category_id,expense_date,note,id) VALUES(?1,?2,?3,?4,?5)",
                        params![e.cents,e.category as i64+1,e.date,e.note,id])?;

@@ -2,7 +2,7 @@ use crate::{
     D, MainWindow,
     data::{self, Change},
     domain::{Expense, amount, month},
-    view::{Session, Target, lang, parse, reset},
+    view::{Session, Target, Undo, lang, parse, reset},
 };
 use chrono::{Local, Months, NaiveDate as Date};
 use slint::ComponentHandle;
@@ -12,13 +12,14 @@ type Result<T = ()> = std::result::Result<T, &'static str>;
 const FAILED: &str = "save_failed";
 const INVALID: &str = "invalid";
 
-fn preferences(ui: &MainWindow) -> [(&'static str, i32); 5] {
+fn preferences(ui: &MainWindow) -> [(&'static str, i32); 6] {
     let d = ui.global::<D>();
     [
         ("lang", d.get_lang()),
         ("theme", d.get_theme()),
         ("palette", d.get_palette()),
         ("chart", d.get_chart()),
+        ("updates", ui.get_updates() as i32),
         ("hidden", ui.get_hidden() as i32),
     ]
 }
@@ -61,6 +62,7 @@ pub fn open(ui: &MainWindow, path: &Path, verified: bool) -> Result<Option<Sessi
         d.set_chart(read("chart")?.clamp(0, 2));
         ui.set_hidden(read("hidden")? != 0);
         ui.set_auto_lock(lock);
+        ui.set_updates(read("updates")? != 0);
         if cfg!(windows) && lock && !verified {
             ui.set_mode(0);
             return Ok(None);
@@ -134,6 +136,11 @@ impl Session {
             ui.set_page(1);
             reset(ui, self.date);
         }
+        if let (Some(Undo::RemoveCopy(copy)), Some(old)) = (&self.undo, &self.editing)
+            && copy.id == old.id
+        {
+            self.undo = None;
+        }
         self.editing = None;
         ui.set_editing(false);
         Ok(())
@@ -141,7 +148,7 @@ impl Session {
 
     pub fn handle(&mut self, ui: &MainWindow, key: &str, index: i32) -> Result {
         let today = Local::now().date_naive();
-        if ui.get_editing() && !matches!(key, "cancel" | "save" | "delete") {
+        if ui.get_editing() && !matches!(key, "cancel" | "save" | "delete" | "duplicate") {
             return Ok(());
         }
         match key {
@@ -165,6 +172,7 @@ impl Session {
                 if ui.get_page() == 3 {
                     data::settings(&mut self.db, &preferences(ui), None).map_err(|_| FAILED)?;
                     ui.set_month(lang(ui).month(self.date).into());
+                    self.translate_categories(ui, lang(ui));
                 }
                 return Ok(());
             }
@@ -176,18 +184,37 @@ impl Session {
             "delete" => {
                 let item = self.editing.as_ref().ok_or(INVALID)?;
                 data::change(&mut self.db, Change::Delete(item)).map_err(|_| FAILED)?;
-                self.deleted = self.editing.take();
+                self.undo = self.editing.take().map(Undo::Restore);
+                ui.set_editing(false);
+            }
+            "duplicate" => {
+                let original = self.editing.as_ref().ok_or(INVALID)?;
+                let mut copy = Expense {
+                    date: today,
+                    ..original.clone()
+                };
+                data::change(&mut self.db, Change::Duplicate(original, &copy))
+                    .map_err(|_| FAILED)?;
+                copy.id = self.db.last_insert_rowid();
+                self.undo = Some(Undo::RemoveCopy(copy));
+                self.editing = None;
                 ui.set_editing(false);
             }
             "undo" => {
-                let Some(e) = &self.deleted else {
-                    return Ok(());
+                let op = match &self.undo {
+                    Some(Undo::Restore(e)) => Change::Restore(e),
+                    Some(Undo::RemoveCopy(e)) => Change::Delete(e),
+                    None => return Ok(()),
                 };
-                data::change(&mut self.db, Change::Restore(e)).map_err(|_| FAILED)?;
-                self.deleted = None;
+                data::change(&mut self.db, op).map_err(|_| FAILED)?;
+                self.undo = None;
+                ui.set_undo(false);
+                if ui.get_page() == 3 {
+                    return Ok(());
+                }
             }
             "dismiss" => {
-                self.deleted = None;
+                self.undo = None;
                 ui.set_undo(false);
                 return Ok(());
             }

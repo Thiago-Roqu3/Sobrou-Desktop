@@ -27,6 +27,10 @@ export component MainWindow inherits Window {
     in-out property <bool> undo;
     in-out property <bool> editing;
     in-out property <bool> existing;
+    in-out property <bool> duplicated;
+    in-out property <bool> updates;
+    in-out property <string> available;
+    pure callback update-message(string,int) -> string;
     in-out property <bool> collapsed;
     in-out property <bool> busy;
     private property <int> language: D.lang;
@@ -141,9 +145,14 @@ export component MainWindow inherits Window {
                 if root.page != 0: Action { width: 40px; icon: @image-url("../assets/right.svg"); description: D.t("next_month"); clicked => { root.action("month",1); } }
             }
             if root.error != "": Label { text: root.error; color: D.danger; wrap: word-wrap; }
+            if root.updates && root.available != "": HorizontalLayout {
+                height: 40px; spacing: 8px;
+                Action { active: true; text: root.update-message(root.available,D.lang) + "  ↗"; clicked => { root.action("release",0); } }
+                Action { text: "×"; clicked => { root.available = ""; } }
+            }
             if root.undo: HorizontalLayout {
                 spacing: 12px; height: 42px;
-                Label { text: D.t("deleted_expense"); horizontal-stretch: 1; }
+                Label { text: D.t(root.duplicated ? "duplicated_expense" : "deleted_expense"); horizontal-stretch: 1; }
                 Action { active: true; text: D.t("undo_delete"); clicked => { root.action("undo",0); } }
                 Action { text: "×"; clicked => { root.action("dismiss",0); } }
             }
@@ -326,15 +335,17 @@ export component MainWindow inherits Window {
                         }
                     }
                     Card {
-                        height: 138px;
+                        height: 216px;
                         HorizontalLayout {
                             padding: 20px; spacing: 12px;
                             VerticalLayout {
                                 alignment: center; spacing: 8px;
                                 Title { text: D.t("about"); }
                                 Hint { text: "Sobrou Desktop  ·  " + root.version; }
+                                if root.windows: CheckBox { text: D.t("update_check"); checked <=> root.updates; toggled => { root.action("preferences",0); } }
+                                if root.windows: Hint { text: D.t("update_info"); wrap: word-wrap; }
                             }
-                            AboutSlint { width: 260px; }
+                            AboutSlint { width: 220px; }
                         }
                     }
                 }
@@ -363,7 +374,11 @@ export component MainWindow inherits Window {
                 Action { text: D.t("cancel_edit"); clicked => { root.action("cancel",0); } }
                 Action { primary: true; text: D.t(root.existing ? "save_changes" : "save_expense"); clicked => { root.action("save",0); } }
             }
-            if root.existing: Action { ink: D.danger; text: D.t("delete_expense"); clicked => { root.action("delete",0); } }
+            if root.existing: HorizontalLayout {
+                spacing: 8px;
+                Action { text: D.t("duplicate_today"); clicked => { root.action("duplicate",0); } }
+                Action { ink: D.danger; text: D.t("delete_expense"); clicked => { root.action("delete",0); } }
+            }
         }
     }
 }

@@ -1,6 +1,18 @@
-# Sobrou Desktop · 0.0.2-beta
+# Sobrou Desktop · 0.0.4-beta
 
 Controle de gastos offline em Rust e Slint para Windows 10 e 11 x64. O projeto tem seu próprio Cargo.lock e pode ser compilado fora do repositório Android. O aplicativo não exige conta, conexão, Android Studio ou WebView.
+
+[Instalador para Windows x64](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.4-beta/Sobrou-0.0.4-beta-Setup-x64.exe) · [SHA-512](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.4-beta/Sobrou-0.0.4-beta-Setup-x64.exe.sha512)
+
+## Novidades da 0.0.4-beta
+
+- Em **Resumo**, veja quanto cada categoria aumentou ou diminuiu em reais e em porcentagem. Sem gastos no mês anterior, o aplicativo informa que não há base para a comparação.
+- No Windows, ative **Ajustes → Sobre → Buscar atualizações** para consultar as versões públicas do GitHub ao ativar, ao abrir ou desbloquear o app e a cada 12 horas de sessão. A opção vem desligada. A consulta não envia gastos, notas ou saldos. Clique no aviso para abrir a página da versão e baixar o instalador manualmente.
+
+- Abra um gasto e escolha **Duplicar para hoje**. A cópia usa o valor, a nota e a categoria salvos. Alterações ainda não salvas no editor são descartadas. Os filtros permanecem ativos e podem ocultar a cópia.
+- **Desfazer** remove a cópia enquanto ela não tiver sido editada. Uma nova duplicação ou exclusão substitui a ação anterior. Desfazer em Ajustes mantém o limite em edição.
+- O Resumo informa o valor do mês anterior por categoria junto com a diferença em reais. A porcentagem à direita representa a participação no total do mês selecionado.
+- Ao trocar o idioma nos Ajustes, as categorias do editor também mudam imediatamente.
 
 ## Novidades da 0.0.2-beta
 
@@ -16,7 +28,7 @@ Esta beta é destinada a Windows 10 e 11 x64. Use dados de teste para validar o 
 Para conferir o instalador, compare o resultado do PowerShell com o arquivo `.sha512` da mesma versão. A soma verifica a integridade do arquivo. A identidade do editor depende da assinatura digital.
 
 ```powershell
-Get-FileHash .\Sobrou-0.0.2-beta-Setup-x64.exe -Algorithm SHA512
+Get-FileHash .\Sobrou-0.0.4-beta-Setup-x64.exe -Algorithm SHA512
 ```
 
 1. Execute o instalador. Ele usa a pasta de programas do usuário e cria um atalho no menu Iniciar.
@@ -32,7 +44,7 @@ O painel usa o mês atual. O valor diário inclui hoje, despreza a fração de c
 | Ctrl + N | Novo gasto |
 | Ctrl + F | Pesquisar nas notas |
 | Ctrl + S | Salvar o formulário aberto |
-| Ctrl + Z | Desfazer a última exclusão fora do editor |
+| Ctrl + Z | Desfazer a última exclusão ou duplicação fora do editor |
 | Ctrl + 1 a 4 | Início, Gastos, Resumo, Ajustes |
 | Esc | Cancelar edição |
 

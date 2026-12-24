@@ -4,6 +4,8 @@ mod app;
 mod data;
 mod domain;
 mod locale;
+#[cfg(windows)]
+mod updates;
 mod view;
 #[cfg(windows)]
 mod windows;
@@ -122,6 +124,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .join("sobrou.db");
     let state = RefCell::new(None::<view::Session>);
     ui.set_windows(cfg!(windows));
+    ui.on_update_message(|version, i| {
+        locale::Lang::resolve(i)
+            .t("update_found")
+            .replace("%1$s", &version)
+            .into()
+    });
+    #[cfg(windows)]
+    let checks = Timer::default();
     ui.global::<D>()
         .on_lookup(|key, i| locale::Lang::resolve(i).t(&key).into());
     let weak = ui.as_weak();
@@ -137,6 +147,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut session = state.borrow_mut();
         ui.set_error("".into());
         if key == "timeout" {
+            #[cfg(windows)]
+            checks.stop();
             *session = None;
             ui.set_mode(0);
             ui.set_editing(false);
@@ -154,6 +166,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             authenticate(&ui, key == "lock");
             return;
         }
+        #[cfg(windows)]
+        if key == "release" && session.is_some() {
+            let _ = updates::open(&ui);
+            return;
+        }
         let result = if let Some(s) = session.as_mut() {
             s.handle(&ui, key, index)
         } else if matches!(key, "open" | "startup" | "verified-open") {
@@ -162,6 +179,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.set_month(lang(&ui).month(Local::now().date_naive()).into());
             Ok(())
         };
+        #[cfg(windows)]
+        if result.is_ok() && session.is_some() {
+            if !ui.get_updates() {
+                checks.stop();
+                ui.set_available("".into());
+            } else if !checks.running() {
+                updates::check(&ui);
+                let weak = ui.as_weak();
+                checks.start(
+                    TimerMode::Repeated,
+                    Duration::from_secs(12 * 3600),
+                    move || {
+                        if let Some(ui) = weak.upgrade()
+                            && ui.get_mode() == 2
+                            && ui.get_updates()
+                        {
+                            updates::check(&ui);
+                        }
+                    },
+                );
+            }
+        }
         if let Err(message) = result {
             if matches!(key, "lock" | "verified-lock") {
                 ui.set_auto_lock(!ui.get_auto_lock())

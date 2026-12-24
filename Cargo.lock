@@ -4104,13 +4104,15 @@ dependencies = [
 
 [[package]]
 name = "sobrou"
-version = "0.0.2-beta"
+version = "0.0.4-beta"
 dependencies = [
  "chrono",
  "dirs",
  "embed-resource",
  "fluent-bundle",
  "rusqlite",
+ "semver",
+ "serde_json",
  "slint",
  "slint-build",
  "sys-locale",

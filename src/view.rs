@@ -44,13 +44,18 @@ pub fn slice_at(ui: &MainWindow, x: f32, y: f32) -> i32 {
         .map_or(-1, |i| i as i32)
 }
 
+pub enum Undo {
+    Restore(Expense),
+    RemoveCopy(Expense),
+}
+
 pub struct Session {
     pub db: Connection,
     pub date: Date,
     follows_current_month: bool,
     category_language: Option<i32>,
     pub items: Vec<Expense>,
-    pub deleted: Option<Expense>,
+    pub undo: Option<Undo>,
     pub editing: Option<Expense>,
     pub segments: Vec<Target>,
     colors: Vec<Color>,
@@ -61,6 +66,21 @@ pub enum Target {
     Category(usize),
     Expense(usize),
     Budget,
+}
+
+fn change_detail(l: Lang, current: i64, previous: i64) -> String {
+    if previous == 0 {
+        return l.t("new_spending");
+    }
+    let delta = current - previous;
+    let rate = i128::from(delta).abs() * 10000 / i128::from(previous);
+    format!(
+        "{} {} · {} ({})",
+        l.t("previous_month"),
+        l.money(previous),
+        difference(l, delta),
+        l.percent(rate)
+    )
 }
 
 fn difference(l: Lang, delta: i64) -> String {
@@ -91,11 +111,22 @@ impl Session {
             follows_current_month: true,
             category_language: None,
             items: vec![],
-            deleted: None,
+            undo: None,
             editing: None,
             segments: vec![],
             colors,
         })
+    }
+
+    pub fn translate_categories(&mut self, ui: &MainWindow, l: Lang) {
+        if self.category_language != Some(l.0) {
+            let mut names: Vec<SharedString> =
+                domain::CATEGORIES.iter().map(|k| l.t(k).into()).collect();
+            ui.set_categories(model(names.clone()));
+            names.insert(0, l.t("all_categories").into());
+            ui.set_filters(model(names));
+            self.category_language = Some(l.0);
+        }
     }
 
     pub fn render(&mut self, ui: &MainWindow) -> rusqlite::Result<()> {
@@ -123,15 +154,9 @@ impl Session {
         ui.set_month(l.month(date).into());
         let limit = data::limit(&self.db, date)?;
         ui.set_budget(limit.map(|n| l.input(n)).unwrap_or_default().into());
-        ui.set_undo(self.deleted.is_some());
-        if self.category_language != Some(l.0) {
-            let mut names: Vec<SharedString> =
-                domain::CATEGORIES.iter().map(|k| l.t(k).into()).collect();
-            ui.set_categories(model(names.clone()));
-            names.insert(0, l.t("all_categories").into());
-            ui.set_filters(model(names));
-            self.category_language = Some(l.0);
-        }
+        ui.set_undo(self.undo.is_some());
+        ui.set_duplicated(matches!(self.undo, Some(Undo::RemoveCopy(_))));
+        self.translate_categories(ui, l);
         if page == 3 {
             return Ok(());
         }
@@ -266,7 +291,7 @@ impl Session {
                         value: l.money(current[i]).into(),
                         share: l.percent(p).into(),
                         portion: p as f32 / 10000.,
-                        subtitle: difference(l, current[i] - previous[i]).into(),
+                        subtitle: change_detail(l, current[i], previous[i]).into(),
                         ..Default::default()
                     }
                 })
@@ -339,4 +364,18 @@ fn totals(items: &[Expense]) -> [i64; 8] {
         totals[e.category] += e.cents
     }
     totals
+}
+#[test]
+fn category_change_rates() {
+    let l = Lang(0);
+    assert_eq!(change_detail(l, 10, 0), l.t("new_spending"));
+    for (current, previous, expected) in [
+        (3, 2, "50,00%"),
+        (0, 1, "100,00%"),
+        (2, 3, "33,33%"),
+        (20, 20, "0,00%"),
+        (i64::MAX, 1, "922337203685477580600,00%"),
+    ] {
+        assert!(change_detail(l, current, previous).contains(expected));
+    }
 }

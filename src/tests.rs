@@ -132,18 +132,45 @@ fn native_workflow() {
     render(&ui, "history");
     app.handle(&ui, "row", 0).unwrap();
     render(&ui, "editor");
+    let original = app.items[0].clone();
+    app.handle(&ui, "duplicate", 0).unwrap();
+    assert!(ui.get_duplicated() && ui.get_undo());
+    assert_eq!(app.items.len(), 2);
+    assert_ne!(app.items[0].id, original.id);
+    assert_eq!(app.items[0].date, today);
+    app.handle(&ui, "page", 3).unwrap();
+    ui.set_budget("123,45".into());
+    app.handle(&ui, "undo", 0).unwrap();
+    assert_eq!(ui.get_budget(), "123,45");
+    app.handle(&ui, "page", 1).unwrap();
+    ui.set_query("CAFE".into());
+    app.handle(&ui, "filter", 0).unwrap();
+    assert_eq!(app.items, [original]);
+    app.handle(&ui, "row", 0).unwrap();
     app.handle(&ui, "delete", 0).unwrap();
     assert_eq!(ui.get_rows().row_count(), 0);
     app.handle(&ui, "undo", 0).unwrap();
     assert_eq!(ui.get_rows().row_count(), 1);
     app.handle(&ui, "page", 2).unwrap();
     render(&ui, "summary");
+    assert!(
+        ui.get_rows()
+            .row_data(0)
+            .unwrap()
+            .subtitle
+            .contains(&lang(&ui).t("new_spending"))
+    );
     assert_eq!(ui.get_rows().row_data(0).unwrap().name, "Mercado");
     ui.window().set_size(slint::PhysicalSize::new(800, 620));
     app.handle(&ui, "page", 3).unwrap();
     render(&ui, "settings");
     ui.global::<D>().set_theme(2);
     ui.global::<D>().set_lang(2);
+    app.handle(&ui, "language", 0).unwrap();
+    assert_eq!(
+        ui.get_categories().row_data(0).unwrap(),
+        lang(&ui).t("cat_food")
+    );
     app.handle(&ui, "page", 0).unwrap();
     render(&ui, "dark");
     assert_eq!(ui.get_spent(), "R$ 654.00");
@@ -163,12 +190,15 @@ fn native_workflow() {
     app.handle(&ui, "filter", 0).unwrap();
     assert_eq!(ui.get_rows().row_count(), 0);
     app.handle(&ui, "page", 3).unwrap();
+    ui.set_updates(true);
     app.handle(&ui, "preferences", 0).unwrap();
+    ui.set_updates(false);
     drop(app);
     ui.set_mode(0);
     ui.set_password("test-only".into());
     let reopened = app::open(&ui, &path, false).unwrap().unwrap();
     assert_eq!(ui.get_spent(), "R$ 659.00");
+    assert!(ui.get_updates());
     assert_eq!(ui.global::<D>().get_chart(), 2);
     ui.set_page(3);
     ui.global::<D>().set_lang(10);

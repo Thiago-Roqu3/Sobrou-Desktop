@@ -98,7 +98,7 @@ export component Entry inherits Rectangle {
     in property <bool> summary;
     in property <bool> hidden;
     callback clicked;
-    height: (entry.heading == "" ? 0px : 36px) + (summary ? 82px : 65px);
+    height: (entry.heading == "" ? 0px : 36px) + (summary ? 104px : 65px);
     VerticalLayout {
         if root.entry.heading != "": Hint { text: root.entry.heading; height: 36px; font-weight: 600; }
         Rectangle {
@@ -117,7 +117,7 @@ export component Entry inherits Rectangle {
                 VerticalLayout {
                     alignment: center; horizontal-stretch: 1; spacing: 3px;
                     Label { text: root.entry.name; font-weight: 600; }
-                    if root.entry.subtitle != "": Hint { text: root.entry.subtitle; font-size: 13px; }
+                    if root.entry.subtitle != "": Hint { text: root.entry.subtitle; wrap: root.summary ? word-wrap : no-wrap; font-size: 13px; }
                     if root.summary: Rectangle {
                         height: 6px; border-radius: 3px; background: D.border;
                         Rectangle { x: 0; width: parent.width * root.entry.portion; border-radius: 3px; background: root.entry.tint; }
