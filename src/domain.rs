@@ -67,7 +67,7 @@ pub fn search_key(text: &str) -> String {
         .collect()
 }
 
-// Accept whole reais or one/two decimal digits. Reject ambiguous grouping.
+// Accept whole monetary units or one/two decimal digits. Reject ambiguous grouping.
 pub fn amount(input: &str) -> Option<i64> {
     let input = input.trim();
     let (whole, fraction) = input.rsplit_once([',', '.']).unwrap_or((input, "00"));

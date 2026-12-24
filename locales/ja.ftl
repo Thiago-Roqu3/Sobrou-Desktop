@@ -74,6 +74,7 @@ chart_title = ホームの予算表示
 chart_bar = 進捗バー
 chart_categories = カテゴリー別の円グラフ
 chart_expenses = 支出別の円グラフ
+currency_note = 金額は換算されません。
 language_title = 言語
 compare_month = %1$sとの比較
 spent_more = %1$s多く支出

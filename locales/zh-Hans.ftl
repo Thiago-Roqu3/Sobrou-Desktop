@@ -74,6 +74,7 @@ chart_title = 首页预算显示方式
 chart_bar = 进度条
 chart_categories = 按类别显示环形图
 chart_expenses = 按支出显示环形图
+currency_note = 金额不会按汇率换算。
 language_title = 语言
 compare_month = 与%1$s相比
 spent_more = 多支出%1$s

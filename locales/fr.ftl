@@ -74,6 +74,7 @@ chart_title = Budget sur l’accueil
 chart_bar = Barre de progression
 chart_categories = Anneau par catégorie
 chart_expenses = Anneau par dépense
+currency_note = Les montants ne sont pas convertis.
 language_title = Langue
 compare_month = Par rapport à %1$s
 spent_more = %1$s de plus

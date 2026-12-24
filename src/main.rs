@@ -114,6 +114,43 @@ fn shortcuts(ui: &MainWindow, idle: Rc<Cell<Instant>>) {
     });
 }
 
+fn clear_session(ui: &MainWindow) {
+    ui.set_mode(0);
+    ui.set_editing(false);
+    ui.set_rows(Default::default());
+    ui.set_slices(Default::default());
+    ui.set_note("".into());
+    ui.set_amount("".into());
+    ui.set_query("".into());
+    ui.set_balance(Default::default());
+    ui.set_limit(Default::default());
+    ui.set_spent(Default::default());
+    ui.set_daily(Default::default());
+    ui.set_days(Default::default());
+    ui.set_percent(Default::default());
+    ui.set_status(Default::default());
+    ui.set_comparison(Default::default());
+    ui.set_delta(Default::default());
+    ui.set_budget(Default::default());
+    ui.set_date(Default::default());
+    ui.set_from(Default::default());
+    ui.set_until(Default::default());
+    ui.set_total(Default::default());
+    ui.set_count(Default::default());
+    ui.set_password(Default::default());
+    ui.set_confirm(Default::default());
+    ui.set_available(Default::default());
+    ui.set_page(0);
+    ui.set_category(0);
+    ui.set_filter(0);
+    ui.set_period(0);
+    ui.set_ratio(0.);
+    ui.set_searching(false);
+    ui.set_existing(false);
+    ui.set_undo(false);
+    ui.set_duplicated(false);
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui = MainWindow::new()?;
     ui.global::<D>().set_lang(10);
@@ -150,13 +187,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             checks.stop();
             *session = None;
-            ui.set_mode(0);
-            ui.set_editing(false);
-            ui.set_rows(Default::default());
-            ui.set_slices(Default::default());
-            ui.set_note("".into());
-            ui.set_amount("".into());
-            ui.set_query("".into());
+            clear_session(&ui);
             return;
         }
         #[cfg(windows)]

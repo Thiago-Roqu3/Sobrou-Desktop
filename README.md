@@ -1,8 +1,18 @@
-# Sobrou Desktop · 0.0.4-beta
+# Sobrou Desktop · 0.0.5-beta
 
 Controle de gastos offline em Rust e Slint para Windows 10 e 11 x64. O projeto tem seu próprio Cargo.lock e pode ser compilado fora do repositório Android. O aplicativo não exige conta, conexão, Android Studio ou WebView.
 
-[Instalador para Windows x64](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.4-beta/Sobrou-0.0.4-beta-Setup-x64.exe) · [SHA-512](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.4-beta/Sobrou-0.0.4-beta-Setup-x64.exe.sha512)
+[Instalador para Windows x64](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.5-beta/Sobrou-0.0.5-beta-Setup-x64.exe) · [SHA-512](https://github.com/Thiago-Roqu3/Sobrou-Desktop/releases/download/v0.0.5-beta/Sobrou-0.0.5-beta-Setup-x64.exe.sha512)
+
+## Novidades da 0.0.5-beta
+
+O idioma define a moeda de exibição, inclusive ao seguir o sistema. Português brasileiro usa BRL, inglês usa USD, japonês usa JPY, coreano usa KRW e chinês simplificado usa CNY. Português de Portugal, espanhol, francês, italiano e alemão usam EUR.
+
+Trocar o idioma muda a unidade exibida em todo o histórico. O aplicativo preserva os números e não aplica câmbio. Por exemplo, R$ 100,00 passam a aparecer como $100.00 em inglês. Use uma única moeda para todos os registros. Iene e won aceitam novos valores inteiros. Frações em dados anteriores permanecem visíveis.
+
+Ao bloquear por inatividade, o aplicativo fecha a sessão e limpa os campos da interface, incluindo saldo, limite, pesquisa, filtros e rascunhos. Os testes com dados fictícios verificam a persistência da chave protegida, a recusa de abertura sem a confirmação exigida e a rejeição de alterações em registros desatualizados.
+
+O instalador não tem assinatura Authenticode. Confira o SHA-512 e teste o Windows Hello no seu computador antes de usar dados reais.
 
 ## Novidades da 0.0.4-beta
 
@@ -32,12 +42,12 @@ Get-FileHash .\Sobrou-0.0.4-beta-Setup-x64.exe -Algorithm SHA512
 ```
 
 1. Execute o instalador. Ele usa a pasta de programas do usuário e cria um atalho no menu Iniciar.
-2. Escolha idioma e tema e informe o limite para o mês corrente. O mínimo é R$ 0,01. Digite `3000` ou `3.000,00` para três mil reais.
+2. Escolha idioma e tema e informe o limite para o mês corrente. Em português do Brasil, o mínimo é R$ 0,01. Digite `3000` ou `3.000,00` para três mil reais.
 3. Use **Novo gasto**. O valor recebe foco, a data começa em hoje e a categoria inicial é Alimentação. Digite `35,90` e pressione Enter para salvar. A nota é opcional.
 4. Em **Gastos**, clique em um registro para editar ou excluir. **Desfazer** recupera a última exclusão durante a sessão. Os filtros incluem mês, hoje, últimos 7 ou 30 dias e intervalo inclusivo.
 5. Em **Resumo**, navegue entre meses e selecione uma categoria para abrir o histórico. Em **Ajustes**, o botão de salvar grava o limite do mês selecionado. As preferências de aparência e privacidade são salvas ao mudar.
 
-O painel usa o mês atual. O valor diário inclui hoje, despreza a fração de centavo e fica em zero quando o saldo é negativo. Cada mês tem seu próprio limite. O app continua aceitando gastos antes de definir o limite de um novo mês. O idioma muda a apresentação dos dados e a moeda continua em BRL.
+O painel usa o mês atual. O valor diário inclui hoje, despreza a fração de centavo e fica em zero quando o saldo é negativo. Cada mês tem seu próprio limite. O app continua aceitando gastos antes de definir o limite de um novo mês.
 
 | Atalho | Ação |
 | --- | --- |

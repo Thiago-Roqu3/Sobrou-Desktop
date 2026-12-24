@@ -7,6 +7,7 @@ component Appearance inherits VerticalLayout {
     spacing: 8px;
     Hint { text: D.t("language_title"); }
     ComboBox { model: D.languages; current-index <=> D.lang; height: 38px; }
+    Hint { text: D.t("currency_code") + " · " + D.t("currency_note"); wrap: word-wrap; font-size: 13px; }
     Hint { text: D.t("theme_title"); }
     ComboBox { model: D.themes; current-index <=> D.theme; height: 38px; }
 }
@@ -91,7 +92,7 @@ export component MainWindow inherits Window {
             if root.mode == 1: Appearance { }
             if root.mode == 1: Hint { text: D.t("monthly_limit") + "  ·  " + root.month; }
             if root.mode == 1: LineEdit {
-                height: 42px; text <=> root.budget; placeholder-text: "R$ 0,00";
+                height: 42px; text <=> root.budget; placeholder-text: D.t("money_example");
                 init => { self.focus(); }
                 accepted => { if root.windows { root.action("open",0); } }
             }
@@ -301,13 +302,13 @@ export component MainWindow inherits Window {
                             Label { text: D.t("monthly_limit") + "  ·  " + root.month; font-weight: 600; }
                             HorizontalLayout {
                                 spacing: 16px;
-                                LineEdit { text <=> root.budget; placeholder-text: "R$ 0,00"; accepted => { root.action("save",0); } }
+                                LineEdit { text <=> root.budget; placeholder-text: D.t("money_example"); accepted => { root.action("save",0); } }
                                 Action { text: D.t("save_changes"); primary: true; clicked => { root.action("save",0); } }
                             }
                         }
                     }
                     Card {
-                        height: 252px;
+                        height: 302px;
                         VerticalLayout {
                             padding: 22px; spacing: 14px;
                             Title { text: D.t("appearance"); }
@@ -357,8 +358,8 @@ export component MainWindow inherits Window {
         form := VerticalLayout {
             padding: 30px; spacing: 11px;
             Title { text: D.t(root.existing ? "edit_expense" : "add_expense"); font-size: 26px; }
-            Hint { text: D.t("expense_value") + "  ·  R$"; }
-            LineEdit { text <=> root.amount; height: 52px; font-size: 24px; placeholder-text: "0,00";
+            Hint { text: D.t("expense_value") + "  ·  " + D.t("currency_code"); }
+            LineEdit { text <=> root.amount; height: 52px; font-size: 24px; placeholder-text: D.t("amount_example");
                 init => { self.focus(); self.select-all(); }
                 accepted => { root.action("save",0); }
             }

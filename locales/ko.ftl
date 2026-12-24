@@ -74,6 +74,7 @@ chart_title = 홈 예산 표시
 chart_bar = 진행 막대
 chart_categories = 카테고리별 원형 차트
 chart_expenses = 지출별 원형 차트
+currency_note = 금액은 환산되지 않습니다.
 language_title = 언어
 compare_month = %1$s 대비
 spent_more = %1$s 더 지출

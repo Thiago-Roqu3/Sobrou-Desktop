@@ -164,6 +164,15 @@ fn native_workflow() {
     ui.window().set_size(slint::PhysicalSize::new(800, 620));
     app.handle(&ui, "page", 3).unwrap();
     render(&ui, "settings");
+    for i in 0..10 {
+        ui.global::<D>().set_lang(i);
+        app.handle(&ui, "language", 0).unwrap();
+        let l = lang(&ui);
+        assert_eq!(ui.get_budget(), l.input(300000));
+        app.handle(&ui, "page", 0).unwrap();
+        assert_eq!(ui.get_spent(), l.money(65400));
+        app.handle(&ui, "page", 3).unwrap();
+    }
     ui.global::<D>().set_theme(2);
     ui.global::<D>().set_lang(2);
     app.handle(&ui, "language", 0).unwrap();
@@ -173,7 +182,7 @@ fn native_workflow() {
     );
     app.handle(&ui, "page", 0).unwrap();
     render(&ui, "dark");
-    assert_eq!(ui.get_spent(), "R$ 654.00");
+    assert_eq!(ui.get_spent(), "$654.00");
     ui.global::<D>().set_chart(2);
     app.render(&ui).unwrap();
     assert_eq!(view::slice_at(&ui, 0., -0.82), 0);
@@ -184,7 +193,7 @@ fn native_workflow() {
     for period in [1, 2, 3, 4] {
         ui.set_period(period);
         app.handle(&ui, "filter", 0).unwrap();
-        assert_eq!(ui.get_total(), "R$ 659.00");
+        assert_eq!(ui.get_total(), "$659.00");
     }
     ui.set_from("invalid".into());
     app.handle(&ui, "filter", 0).unwrap();
@@ -197,7 +206,7 @@ fn native_workflow() {
     ui.set_mode(0);
     ui.set_password("test-only".into());
     let reopened = app::open(&ui, &path, false).unwrap().unwrap();
-    assert_eq!(ui.get_spent(), "R$ 659.00");
+    assert_eq!(ui.get_spent(), "$659.00");
     assert!(ui.get_updates());
     assert_eq!(ui.global::<D>().get_chart(), 2);
     ui.set_page(3);
@@ -211,6 +220,30 @@ fn native_workflow() {
     let automatic = app::open(&ui, &path, false).unwrap().unwrap();
     assert_eq!(ui.global::<D>().get_lang(), 10);
     assert_eq!(lang(&ui).0, locale::Lang::resolve(10).0);
+    #[cfg(windows)]
+    {
+        let mut automatic = automatic;
+        ui.set_auto_lock(true);
+        automatic.handle(&ui, "verified-lock", 0).unwrap();
+        automatic.handle(&ui, "new", 0).unwrap();
+        ui.set_note("private test note".into());
+        ui.set_amount("123".into());
+        ui.set_query("private".into());
+        drop(automatic);
+        clear_session(&ui);
+        assert_eq!(ui.get_mode(), 0);
+        assert!(!ui.get_editing());
+        assert!(ui.get_balance().is_empty() && ui.get_spent().is_empty());
+        assert!(ui.get_note().is_empty() && ui.get_amount().is_empty());
+        assert!(ui.get_budget().is_empty() && ui.get_query().is_empty());
+        assert_eq!(ui.get_rows().row_count(), 0);
+        assert_eq!(ui.get_slices().row_count(), 0);
+        assert!(app::open(&ui, &path, false).unwrap().is_none());
+        assert_eq!(ui.get_mode(), 0);
+        assert!(ui.get_auto_lock());
+        assert!(ui.get_spent().is_empty());
+    }
+    #[cfg(not(windows))]
     drop(automatic);
     std::fs::remove_file(&path).unwrap();
     #[cfg(windows)]

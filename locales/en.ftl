@@ -74,6 +74,7 @@ chart_title = Budget on Home
 chart_bar = Progress bar
 chart_categories = Ring by category
 chart_expenses = Ring by expense
+currency_note = Amounts are not converted.
 language_title = Language
 compare_month = Compared with %1$s
 spent_more = %1$s more

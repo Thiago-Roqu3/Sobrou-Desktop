@@ -60,3 +60,30 @@ pub async fn verify(window: &slint::Window) -> Option<bool> {
     };
     Some(operation.await.ok()? == UserConsentVerificationResult::Verified)
 }
+
+#[test]
+fn protected_key_lifecycle() {
+    let folder = std::env::temp_dir().join(format!(
+        "sobrou-key-{}-{}",
+        std::process::id(),
+        chrono::Utc::now().timestamp_micros()
+    ));
+    fs::create_dir(&folder).unwrap();
+    let path = folder.join("sample.db");
+    let file = path.with_extension("key");
+    let original = key(&path).unwrap();
+    assert_eq!(original.len(), 32);
+    assert!(
+        !fs::read(&file)
+            .unwrap()
+            .windows(32)
+            .any(|w| w == original.as_slice())
+    );
+    assert!(key(&path).unwrap().as_slice() == original.as_slice());
+    drop(crate::data::open(&path, &original).unwrap());
+    fs::remove_file(&file).unwrap();
+    assert!(key(&path).is_err());
+    assert!(!file.exists());
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(folder).unwrap();
+}

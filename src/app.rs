@@ -1,7 +1,7 @@
 use crate::{
     D, MainWindow,
     data::{self, Change},
-    domain::{Expense, amount, month},
+    domain::{Expense, month},
     view::{Session, Target, Undo, lang, parse, reset},
 };
 use chrono::{Local, Months, NaiveDate as Date};
@@ -28,7 +28,12 @@ pub fn open(ui: &MainWindow, path: &Path, verified: bool) -> Result<Option<Sessi
     let today = Local::now().date_naive();
     let setup = ui.get_mode() == 1;
     let limit = if setup {
-        Some((today, amount(&ui.get_budget()).ok_or(INVALID)?))
+        Some((
+            today,
+            lang(ui)
+                .parse_amount(&ui.get_budget(), None)
+                .ok_or(INVALID)?,
+        ))
     } else {
         None
     };
@@ -121,7 +126,9 @@ impl Session {
         }
         let e = Expense {
             id: 0,
-            cents: amount(&ui.get_amount()).ok_or(INVALID)?,
+            cents: lang(ui)
+                .parse_amount(&ui.get_amount(), self.editing.as_ref().map(|e| e.cents))
+                .ok_or(INVALID)?,
             date: parse(lang(ui), &ui.get_date()).ok_or(INVALID)?,
             category: ui.get_category() as usize,
             note: note.trim().to_owned(),
@@ -163,7 +170,10 @@ impl Session {
             }
             "save" if ui.get_editing() => self.save_expense(ui, today)?,
             "save" if ui.get_page() == 3 => {
-                let limit = amount(&ui.get_budget()).ok_or(INVALID)?;
+                let existing = data::limit(&self.db, self.date).map_err(|_| FAILED)?;
+                let limit = lang(ui)
+                    .parse_amount(&ui.get_budget(), existing)
+                    .ok_or(INVALID)?;
                 data::settings(&mut self.db, &preferences(ui), Some((self.date, limit)))
                     .map_err(|_| FAILED)?;
                 ui.set_page(if self.date == month(today) { 0 } else { 2 });
@@ -172,6 +182,11 @@ impl Session {
                 if ui.get_page() == 3 {
                     data::settings(&mut self.db, &preferences(ui), None).map_err(|_| FAILED)?;
                     ui.set_month(lang(ui).month(self.date).into());
+                    if key == "language"
+                        && let Some(value) = crate::domain::amount(&ui.get_budget())
+                    {
+                        ui.set_budget(lang(ui).input(value).into());
+                    }
                     self.translate_categories(ui, lang(ui));
                 }
                 return Ok(());

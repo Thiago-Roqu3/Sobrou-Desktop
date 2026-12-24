@@ -166,6 +166,16 @@ mod tests {
         settings(&mut db, &[("lang", 3)], Some((d, 1))).unwrap();
         assert_eq!(limit(&db, d).unwrap(), Some(1));
         assert_eq!(limit(&db, d.succ_opt().unwrap()).unwrap(), None);
+        assert_eq!(
+            db.query_row("PRAGMA foreign_keys", [], |row| row.get::<_, i32>(0))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            db.query_row("PRAGMA temp_store", [], |row| row.get::<_, i32>(0))
+                .unwrap(),
+            2
+        );
         let item = Expense {
             id: 1,
             cents: 1,
@@ -181,6 +191,8 @@ mod tests {
         assert!(change(&mut db, Change::Add(&max)).is_err());
         change(&mut db, Change::Edit(&item, &max)).unwrap();
         assert!(change(&mut db, Change::Delete(&item)).is_err());
+        assert!(change(&mut db, Change::Duplicate(&item, &item)).is_err());
+        assert!(change(&mut db, Change::Edit(&item, &item)).is_err());
         change(&mut db, Change::Delete(&max)).unwrap();
         change(&mut db, Change::Restore(&max)).unwrap();
         drop(db);

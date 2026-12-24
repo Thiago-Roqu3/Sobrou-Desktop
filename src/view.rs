@@ -208,7 +208,7 @@ impl Session {
             ui.set_status(if limit.is_some() { b.status } else { "" }.into());
             ui.set_daily(
                 if limit.is_some() {
-                    l.money(b.daily)
+                    l.daily(b.daily)
                 } else {
                     "—".into()
                 }

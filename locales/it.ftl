@@ -74,6 +74,7 @@ chart_title = Limite nella Home
 chart_bar = Barra di avanzamento
 chart_categories = Anello per categoria
 chart_expenses = Anello per spesa
+currency_note = Gli importi non vengono convertiti.
 language_title = Lingua
 compare_month = Rispetto a %1$s
 spent_more = %1$s in più

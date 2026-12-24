@@ -74,6 +74,7 @@ chart_title = Límite en Inicio
 chart_bar = Barra de progreso
 chart_categories = Círculo por categoría
 chart_expenses = Círculo por gasto
+currency_note = Los importes no se convierten.
 language_title = Idioma
 compare_month = En comparación con %1$s
 spent_more = %1$s más

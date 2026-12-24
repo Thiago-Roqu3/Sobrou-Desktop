@@ -74,6 +74,7 @@ chart_title = Budget auf der Startseite
 chart_bar = Fortschrittsbalken
 chart_categories = Ring nach Kategorie
 chart_expenses = Ring nach Ausgabe
+currency_note = Beträge werden nicht umgerechnet.
 language_title = Sprache
 compare_month = Vergleich mit %1$s
 spent_more = %1$s mehr
