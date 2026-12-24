@@ -1,0 +1,20 @@
+name: Publicar Sobrou Desktop 0.0.4-beta
+on:
+  push:
+    branches: [publish-v0.0.4-beta]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verificar e publicar o instalador testado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha512sum -c Sobrou-0.0.4-beta-Setup-x64.exe.sha512
+          sed -n '9,15p' README.md > notes.md
+          gh release create v0.0.4-beta --target e540343a0b5375119222ab9ba3d73bc4c5ef523c --prerelease --title "Sobrou Desktop 0.0.4-beta" --notes-file notes.md Sobrou-0.0.4-beta-Setup-x64.exe Sobrou-0.0.4-beta-Setup-x64.exe.sha512
